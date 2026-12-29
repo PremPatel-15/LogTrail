@@ -258,12 +258,12 @@ function App() {
                 )}
 
                 {page === "add" && (
-                    <TripForm busy={busy} lists={lists} active={active} km={km} setDirty={setDirty} setKm={setKm} safe={safe} say={say} />
+                    <TripForm busy={busy} lists={lists} active={active} km={km} setDirty={setDirty} setKm={setKm} safe={safe} say={say} call={call} />
                 )}
 
                 {master && (
                     <>
-                        {perms.includes(page + ".manage") && (
+                        {(perms ?? []).includes(page + ".manage") && (
                             <form
                                 key={page}
                                 className="panel grid"
@@ -320,7 +320,7 @@ function App() {
                                             </td>
 
                                             <td>
-                                                {perms.includes(
+                                                {(perms ?? []).includes(
                                                     page + ".manage",
                                                 ) && (
                                                     <button
@@ -370,7 +370,7 @@ function App() {
                 {page === "settings" && (
                     <Settings
                         sb={sb}
-                        perms={perms}
+                        perms={perms ?? []}
                         safe={safe}
                         say={say}
                         signOut={async () => {
