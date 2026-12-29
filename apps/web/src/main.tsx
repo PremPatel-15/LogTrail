@@ -454,7 +454,7 @@ function App() {
         </p>
     );
 
-    if (!perms    if (!perms) {
+    if (!perms) {
         return (
             <SignIn
                 busy={busy}
@@ -472,7 +472,9 @@ function App() {
                 }}
             />
         );
-    } = async (p: string) => {
+    }
+
+    const go = async (p: string) => {
         setMenu(false);
 
         if (dirty && !(await ask("Discard the unsaved trip?"))) return;
