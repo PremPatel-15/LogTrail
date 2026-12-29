@@ -328,26 +328,27 @@ app.get(
     }),
 );
 
-// Soft-delete trip.
+// Soft-delete trip. Admins may delete any trip; entry users only their own.
 app.delete(
     "/api/trips/:id",
-    guard(["trips.delete"], async (req, res, user) => {
+    guard(["trips.delete", "trips.delete_own"], async (req, res, user) => {
         const id = z.string().uuid().parse(req.params.id);
+        let query = db
+            .from("vehicle_trips")
+            .update({
+                deleted_at: new Date().toISOString(),
+                updated_by: user.id,
+            })
+            .eq("id", id)
+            .is("deleted_at", null);
 
-        res.json(
-            await run(
-                db
-                    .from("vehicle_trips")
-                    .update({
-                        deleted_at: new Date().toISOString(),
-                        updated_by: user.id,
-                    })
-                    .eq("id", id)
-                    .is("deleted_at", null)
-                    .select()
-                    .single(),
-            ),
-        );
+        if (!user.perms.has("trips.delete")) {
+            query = query.eq("entered_by", user.id);
+        }
+
+        const deleted = await run(query.select().maybeSingle());
+        if (!deleted) throw new Fail(404, "Trip not found");
+        res.json(deleted);
     }),
 );
 
