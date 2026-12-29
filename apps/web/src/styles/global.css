@@ -24,9 +24,30 @@ html{min-width:320px;scrollbar-gutter:stable}body{overflow-x:hidden}#root{min-he
 /* Dashboard action spacing and transparent brand mark */
 .dashboard-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:0 0 22px}
 .dashboard-actions button{margin:0;white-space:nowrap}
-.brand-lockup{min-height:64px;padding-top:6px;padding-bottom:28px}
-.brand-lockup img{width:min(196px,100%);height:auto;max-height:74px;filter:none;mix-blend-mode:normal}
-@media(max-width:1000px){.brand-lockup{min-height:0;padding:0 4px}.brand-lockup img{width:156px;max-height:58px}}
+/* Give the wordmark its full intrinsic height so the next nav item cannot overlap it. */
+.brand-lockup{
+    display:flex;
+    align-items:center;
+    min-height:0;
+    height:auto;
+    padding:8px 12px 28px;
+    line-height:0;
+    overflow:visible;
+    flex:0 0 auto;
+}
+.brand-lockup img{
+    display:block;
+    width:min(196px,100%);
+    height:auto;
+    max-height:none;
+    object-fit:contain;
+    object-position:left center;
+    flex:0 0 auto;
+}
+@media(max-width:1000px){
+    .brand-lockup{min-height:0;height:auto;padding:2px 4px 10px}
+    .brand-lockup img{width:148px;max-height:none}
+}
 
 /* The generated wordmark already has a transparent canvas; show it at a readable size. */
 .brand-lockup img{display:block;object-fit:contain;object-position:left center}
