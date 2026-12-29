@@ -387,6 +387,7 @@ const pages: [string, string, any, string][] = [
 
 function App() {
     const [perms, setPerms] = useState<string[]>();
+    const [signedIn, setSignedIn] = useState(false);
     const [authChecking, setAuthChecking] = useState(true);
     const [page, setPage] = useState("dashboard");
     const [note, setNote] = useState({ text: "", bad: false });
@@ -444,17 +445,17 @@ function App() {
         const restore = async () => {
             try {
                 const { data } = await sb.auth.getSession();
-                if (!data.session) { if (live) setPerms([]); return; }
+                if (!data.session) { if (live) { setPerms(undefined); setSignedIn(false); } return; }
                 const current = await call("/api/me");
-                if (live) setPerms(current);
+                if (live) { setPerms(current); setSignedIn(true); }
             } catch (error) {
                 await sb.auth.signOut();
-                if (live) { setPerms([]); setNote({ text: (error as Error).message || "Please sign in again.", bad: true }); }
+                if (live) { setPerms(undefined); setSignedIn(false); setNote({ text: (error as Error).message || "Please sign in again.", bad: true }); }
             } finally { if (live) setAuthChecking(false); }
         };
         restore();
         const { data: listener } = sb.auth.onAuthStateChange((_event, session) => {
-            if (!session) setPerms([]);
+            if (!session) { setPerms(undefined); setSignedIn(false); }
         });
         return () => { live = false; listener.subscription.unsubscribe(); };
     }, []);
@@ -481,7 +482,7 @@ function App() {
 
     if (authChecking) return <main className="login" aria-live="polite"><h1>LogTrail</h1><p className="muted">Restoring your secure session…</p><div className="skeleton" /></main>;
 
-    if (!perms?.length) {
+    if (!signedIn) {
         return (
             <form
                 className="login"
@@ -497,6 +498,7 @@ function App() {
                         if (error) throw error;
 
                         setPerms(await call("/api/me"));
+                        setSignedIn(true);
                     });
                 }}
             >
@@ -527,6 +529,10 @@ function App() {
         say("");
         setPage(p);
     };
+
+    if (signedIn && perms && perms.length === 0) {
+        return <main className="login"><h1>Access not configured</h1><p className="muted">Your account is signed in, but no LogTrail permissions have been assigned. Ask the administrator to assign an appropriate role.</p><button onClick={async () => { await sb.auth.signOut(); setSignedIn(false); setPerms(undefined); }}>Sign out</button></main>;
+    }
 
     const [, title, , about] = pages.find((p) => p[0] === page)!;
 
@@ -822,6 +828,7 @@ function App() {
                             await sb.auth.signOut();
                             setPerms(undefined);
                             setPage("dashboard");
+                            setSignedIn(false);
                         }}
                     />
                 )}
