@@ -336,6 +336,7 @@ function App() {
                         lists={lists}
                         safe={safe}
                         canExport={(perms ?? []).includes("reports.export")}
+                        onAddTrip={() => go("add")}
                     />
                 )}
 
@@ -348,10 +349,6 @@ function App() {
                         safe={safe}
                         say={say}
                     />
-                )}
-
-                {page === "dashboard" && (
-                    <button onClick={() => go("add")}>Add trip</button>
                 )}
 
                 {page === "add" && (
