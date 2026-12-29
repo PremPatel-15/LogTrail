@@ -81,5 +81,5 @@ where jobname = 'purge-api-rate-limits';
 select cron.schedule(
     'purge-api-rate-limits',
     '*/10 * * * *',
-    $delete from public.api_rate_limits where expires_at < now()$
+    'delete from public.api_rate_limits where expires_at < now()'
 );
