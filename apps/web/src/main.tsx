@@ -392,6 +392,7 @@ function App() {
     const [page, setPage] = useState("dashboard");
     const [note, setNote] = useState({ text: "", bad: false });
 
+    const [listsStatus, setListsStatus] = useState<"loading" | "ready" | "error">("loading");
     const [lists, setLists] = useState<any>({
         vehicles: [],
         employees: [],
@@ -431,13 +432,17 @@ function App() {
     const say = (text: string) => setNote({ text, bad: false });
 
     const load = async () => {
-        const [vehicles, employees, destinations] = await Promise.all(
-            ["vehicles", "employees", "destinations"].map((n) =>
-                call("/api/" + n),
-            ),
-        );
-
-        setLists({ vehicles, employees, destinations });
+        setListsStatus("loading");
+        try {
+            const [vehicles, employees, destinations] = await Promise.all(
+                ["vehicles", "employees", "destinations"].map((n) => call("/api/" + n)),
+            );
+            setLists({ vehicles, employees, destinations });
+            setListsStatus("ready");
+        } catch (error) {
+            setListsStatus("error");
+            throw error;
+        }
     };
 
     useEffect(() => {
@@ -602,9 +607,10 @@ function App() {
                     <button onClick={() => go("add")}>Add trip</button>
                 )}
 
-                {page === "add" && (!active("vehicles").length || !active("employees").length || !active("destinations").length) && <section className="panel empty-state"><h2>Complete the setup first</h2><p>Before recording a journey, add at least one active vehicle, employee and destination.</p><p>{!active("vehicles").length && <button onClick={() => go("vehicles")}>Set up vehicles</button>} {!active("employees").length && <button onClick={() => go("employees")}>Set up employees</button>} {!active("destinations").length && <button onClick={() => go("destinations")}>Set up destinations</button>}</p></section>}
+                {page === "add" && listsStatus === "ready" && (!active("vehicles").length || !active("employees").length || !active("destinations").length) && <section className="panel empty-state"><h2>Complete the setup first</h2><p>Before recording a journey, add at least one active vehicle, employee and destination.</p><p>{!active("vehicles").length && <button onClick={() => go("vehicles")}>Set up vehicles</button>} {!active("employees").length && <button onClick={() => go("employees")}>Set up employees</button>} {!active("destinations").length && <button onClick={() => go("destinations")}>Set up destinations</button>}</p></section>}
 
-                {page === "add" && active("vehicles").length > 0 && active("employees").length > 0 && active("destinations").length > 0 && (
+                {page === "add" && listsStatus === "error" && <section className="panel empty-state" role="alert"><h2>Setup data could not be loaded</h2><p>Retry loading vehicles, employees and destinations before recording a trip.</p><button onClick={() => safe(load)}>Try again</button></section>}
+                {page === "add" && listsStatus === "ready" && active("vehicles").length > 0 && active("employees").length > 0 && active("destinations").length > 0 && (
                     <form
                         className="panel grid"
                         onInput={(e) => {
@@ -715,7 +721,9 @@ function App() {
                     </form>
                 )}
 
-                {master && (
+                {master && listsStatus === "loading" && <section className="panel" aria-live="polite"><p>Loading {page}…</p><div className="skeleton" /></section>}
+                {master && listsStatus === "error" && <section className="panel empty-state" role="alert"><h2>Could not load {page}</h2><p>Please check your connection and retry. No saved records have been changed.</p><button onClick={() => safe(load)}>Try again</button></section>}
+                {master && listsStatus === "ready" && (
                     <>
                         {perms.includes(page + ".manage") && (
                             <form
