@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {Field,Pick,ask,label} from '../../../shared/components/ui';
 const day=(d:Date)=>d.toLocaleDateString('en-CA'), dmy=(d:string)=>d.split('-').reverse().join('-');
-export default function History({call,lists,perms,safe,say}:any){
+export default function History({call,lists,perms,safe,say,userId}:any){
  const now=new Date();
  const [f,setF]=useState({from:day(new Date(now.getFullYear(),now.getMonth(),1)),to:day(now)});
  const [rows,setRows]=useState<any[]>(),[q,setQ]=useState({search:'',vehicle:'',employee:''}),[sort,setSort]=useState({i:0,dir:-1}),[page,setPage]=useState(0),[open,setOpen]=useState<any>(),[edit,setEdit]=useState(false);
@@ -14,7 +14,8 @@ export default function History({call,lists,perms,safe,say}:any){
   .sort((a,b)=>{const x=cells(a)[sort.i],y=cells(b)[sort.i];return (x>y?1:x<y?-1:0)*sort.dir});
  const filter=(k:string)=>(e:any)=>{setQ({...q,[k]:e.target.value});setPage(0)};
  const range=(k:string)=>(e:any)=>{if(e.target.value){setF({...f,[k]:e.target.value});setPage(0)}};
- const mine=perms.includes('trips.update_any')||perms.includes('trips.update_own');
+ const canEdit=(t:any)=>perms.includes('trips.update_any')||(perms.includes('trips.update_own')&&t.entered_by===userId);
+ const canDelete=(t:any)=>perms.includes('trips.delete')||(perms.includes('trips.delete_own')&&t.entered_by===userId);
  const close=()=>{setOpen(undefined);setEdit(false)};
  const save=(e:any)=>{e.preventDefault();const v:any=Object.fromEntries(new FormData(e.currentTarget));safe(async()=>{await call('/api/trips/'+open.id,{...v,starting_km:+v.starting_km,ending_km:+v.ending_km},'PATCH');close();await load();say('Trip updated')})};
  const remove=async()=>{const t=open;close();if(await ask(`Delete the trip of ${dmy(t.travel_date)} (${t.total_km} KM)?`))safe(async()=>{await call('/api/trips/'+t.id,undefined,'DELETE');await load();say('Trip deleted')})};
@@ -24,6 +25,6 @@ export default function History({call,lists,perms,safe,say}:any){
  {open&&<div className="modal" role="dialog" aria-modal="true" aria-label="Trip details"><div>{edit?<form className="grid" onSubmit={save}>
   <Field text="Travel date" name="travel_date" type="date" defaultValue={open.travel_date}/>{[['Vehicle','vehicle_id','vehicles'],['Traveller','employee_id','employees'],['Destination','destination_id','destinations']].map(([t,n,l])=><Pick key={n} text={t} name={n} defaultValue={open[n]} list={lists[l].filter((x:any)=>x.is_active||x.id===open[n])}/>)}
   <Field text="Starting location" name="starting_location" defaultValue={open.starting_location}/><Field text="Destination details" name="destination_details" required={false} defaultValue={open.destination_details??''}/><Field text="Starting KM" name="starting_km" type="number" step="0.1" min="0" defaultValue={open.starting_km}/><Field text="Ending KM" name="ending_km" type="number" step="0.1" min="0" defaultValue={open.ending_km}/><Field text="Journey purpose" name="reason" defaultValue={open.reason}/><button>Save changes</button></form>
-  :<><h2>Trip on {dmy(open.travel_date)}</h2>{[...head.slice(1).map((h,i)=>[h,cells(open)[i+1]]),['From',open.starting_location],['Details',open.destination_details],['Odometer',`${open.starting_km} to ${open.ending_km}`],['Purpose',open.reason]].map(([k,v])=><p key={k as string}><b>{k}:</b> {v||'-'}</p>)}{mine&&<button onClick={()=>setEdit(true)}>Edit</button>} {perms.includes('trips.delete')&&<button className="plain error" onClick={remove}>Delete</button>}</>}
+  :<><h2>Trip on {dmy(open.travel_date)}</h2>{[...head.slice(1).map((h,i)=>[h,cells(open)[i+1]]),['From',open.starting_location],['Details',open.destination_details],['Odometer',`${open.starting_km} to ${open.ending_km}`],['Purpose',open.reason]].map(([k,v])=><p key={k as string}><b>{k}:</b> {v||'-'}</p>)}{canEdit(open)&&<button onClick={()=>setEdit(true)}>Edit</button>} {canDelete(open)&&<button className="plain error" onClick={remove}>Delete</button>}</>}
   <p><button className="plain" onClick={close}>Close</button></p></div></div>}</>;
 }

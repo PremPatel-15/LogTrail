@@ -23,7 +23,7 @@ import TripForm from "../features/trips/components/TripForm";
 const env = import.meta.env;
 
 const sb = createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY, {
-    auth: { persistSession: false },
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 });
 
 async function call(
@@ -86,6 +86,8 @@ const pages: [string, string, any, string][] = [
 
 function App() {
     const [perms, setPerms] = useState<string[]>();
+    const [userId, setUserId] = useState<string>();
+    const [authChecking, setAuthChecking] = useState(true);
     const [page, setPage] = useState("dashboard");
     const [note, setNote] = useState({ text: "", bad: false });
 
@@ -138,8 +140,57 @@ function App() {
     };
 
     useEffect(() => {
-        if (perms) safe(load);
+        if (perms?.length) safe(load);
     }, [perms]);
+
+    // Restore the persisted Supabase session before showing the sign-in page.
+    useEffect(() => {
+        let live = true;
+
+        const restore = async () => {
+            try {
+                const { data, error } = await sb.auth.getSession();
+                if (error) throw error;
+
+                if (data.session) {
+                    const currentPermissions = await call("/api/me");
+                    if (live) {
+                        setUserId(data.session.user.id);
+                        setPerms(currentPermissions);
+                    }
+                } else if (live) {
+                    setUserId(undefined);
+                    setPerms(undefined);
+                }
+            } catch (error) {
+                await sb.auth.signOut();
+                if (live) {
+                    setUserId(undefined);
+                    setPerms(undefined);
+                    setNote({
+                        text: (error as Error).message || "Please sign in again.",
+                        bad: true,
+                    });
+                }
+            } finally {
+                if (live) setAuthChecking(false);
+            }
+        };
+
+        void restore();
+        const { data: authListener } = sb.auth.onAuthStateChange((_event, session) => {
+            if (!session) {
+                setUserId(undefined);
+                setPerms(undefined);
+                setPage("dashboard");
+            }
+        });
+
+        return () => {
+            live = false;
+            authListener.subscription.unsubscribe();
+        };
+    }, []);
 
     useEffect(() => {
         const warn = (e: Event) => {
@@ -157,6 +208,14 @@ function App() {
         </p>
     );
 
+    if (authChecking) {
+        return (
+            <main className="auth-main" aria-live="polite">
+                <p className="muted">Restoring your secure session…</p>
+            </main>
+        );
+    }
+
     if (!perms) {
         return (
             <SignIn
@@ -165,15 +224,34 @@ function App() {
                 onSubmit={(e) => {
                     const v = values(e);
                     safe(async () => {
-                        const { error } = await sb.auth.signInWithPassword({
+                        const { data, error } = await sb.auth.signInWithPassword({
                             email: v.email,
                             password: v.password,
                         });
                         if (error) throw error;
+                        if (!data.session) throw new Error("Unable to establish a secure session.");
+                        setUserId(data.session.user.id);
                         setPerms(await call("/api/me"));
                     });
                 }}
             />
+        );
+    }
+
+
+    if (perms.length === 0) {
+        return (
+            <main className="auth-main">
+                <section className="auth-card">
+                    <h1>Access not configured</h1>
+                    <p className="muted">Your account is signed in, but no LogTrail permissions have been assigned. Ask the administrator to assign an appropriate role.</p>
+                    <button onClick={async () => {
+                        await sb.auth.signOut();
+                        setUserId(undefined);
+                        setPerms(undefined);
+                    }}>Sign out</button>
+                </section>
+            </main>
         );
     }
 
@@ -251,6 +329,7 @@ function App() {
                         call={call}
                         lists={lists}
                         perms={perms ?? []}
+                        userId={userId}
                         safe={safe}
                         say={say}
                     />
@@ -379,6 +458,7 @@ function App() {
                         signOut={async () => {
                             await sb.auth.signOut();
                             setPerms(undefined);
+                            setUserId(undefined);
                             setPage("dashboard");
                         }}
                     />
