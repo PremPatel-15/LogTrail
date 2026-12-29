@@ -88,6 +88,8 @@ function App() {
     const [perms, setPerms] = useState<string[]>();
     const [userId, setUserId] = useState<string>();
     const [authChecking, setAuthChecking] = useState(true);
+    const [authError, setAuthError] = useState("");
+    const [authRetry, setAuthRetry] = useState(0);
     const [page, setPage] = useState("dashboard");
     const [note, setNote] = useState({ text: "", bad: false });
 
@@ -157,20 +159,18 @@ function App() {
                     if (live) {
                         setUserId(data.session.user.id);
                         setPerms(currentPermissions);
+                        setAuthError("");
                     }
                 } else if (live) {
                     setUserId(undefined);
                     setPerms(undefined);
                 }
             } catch (error) {
-                await sb.auth.signOut();
+                // A failed API/profile request is not proof that the Supabase
+                // session is invalid. Keep the persisted session and let the
+                // user retry instead of silently signing them out.
                 if (live) {
-                    setUserId(undefined);
-                    setPerms(undefined);
-                    setNote({
-                        text: (error as Error).message || "Please sign in again.",
-                        bad: true,
-                    });
+                    setAuthError((error as Error).message || "Unable to restore account access.");
                 }
             } finally {
                 if (live) setAuthChecking(false);
@@ -190,7 +190,7 @@ function App() {
             live = false;
             authListener.subscription.unsubscribe();
         };
-    }, []);
+    }, [authRetry]);
 
     useEffect(() => {
         const warn = (e: Event) => {
@@ -216,6 +216,20 @@ function App() {
         );
     }
 
+    if (authError && !perms) {
+        return (
+            <main className="auth-main" aria-live="polite">
+                <section className="auth-card">
+                    <h1>Session is still saved</h1>
+                    <p role="alert" className="error">{authError}</p>
+                    <p className="muted">LogTrail could not load your account permissions. Your sign-in session has not been cleared.</p>
+                    <button type="button" onClick={() => { setAuthChecking(true); setAuthError(""); setAuthRetry((value) => value + 1); }}>Try again</button>
+                    <button type="button" className="plain" onClick={async () => { await sb.auth.signOut(); setUserId(undefined); setPerms(undefined); setAuthError(""); }}>Sign out</button>
+                </section>
+            </main>
+        );
+    }
+
     if (!perms) {
         return (
             <SignIn
@@ -232,6 +246,7 @@ function App() {
                         if (!data.session) throw new Error("Unable to establish a secure session.");
                         setUserId(data.session.user.id);
                         setPerms(await call("/api/me"));
+                        setAuthError("");
                     });
                 }}
             />
