@@ -117,7 +117,7 @@ const guard =
 
             // Verify Supabase JWT.
             try {
-                const match = /^Bearer ([^\\s]+)$/i.exec(req.headers.authorization ?? "");
+                const match = /^Bearer (\S+)$/i.exec(req.headers.authorization ?? "");
                 if (!match) throw new Error("Missing bearer token");
                 id = await verifyAccessToken(match[1], jwks, url);
             } catch {
