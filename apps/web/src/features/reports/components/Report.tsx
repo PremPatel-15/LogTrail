@@ -51,8 +51,10 @@ export default function Report({
     safe,
     canExport,
     call,
+    onAddTrip,
 }: {
     mode: string;
+    onAddTrip: () => void;
     lists: any;
     safe: any;
     canExport: boolean;
@@ -111,7 +113,12 @@ export default function Report({
     if (data === undefined) return <p>Loading trips…</p>;
 
     if (data === null) {
-        return <button className="dashboard-retry" onClick={() => setRetry((value) => value + 1)}>Retry loading trips</button>;
+        return (
+            <div className="dashboard-actions">
+                <button type="button" onClick={() => setRetry((value) => value + 1)}>Retry loading trips</button>
+                {mode === "dashboard" && <button type="button" onClick={onAddTrip}>Add trip</button>}
+            </div>
+        );
     }
 
     let rows: any[][] = data.rows;
@@ -143,6 +150,9 @@ export default function Report({
     if (mode === "dashboard") {
         return (
             <>
+                <div className="dashboard-actions">
+                    <button type="button" onClick={onAddTrip}>Add trip</button>
+                </div>
                 <div className="panel facts">
                     {[
                         ["Kilometres this month", data.total],
