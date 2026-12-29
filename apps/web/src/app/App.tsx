@@ -43,16 +43,22 @@ async function call(
     });
 
     if (!r.ok) {
-        let errorMessage = "Request failed";
+        const requestId = r.headers.get("x-request-id");
+        let errorMessage = r.statusText || "Request failed";
+        const responseText = await r.text();
 
         try {
-            const errorData = await r.json();
-            errorMessage = errorData.error || errorMessage;
+            const errorData = JSON.parse(responseText);
+            errorMessage = errorData.error || errorData.message || errorMessage;
         } catch {
-            errorMessage = r.statusText || errorMessage;
+            if (responseText.trim()) {
+                errorMessage = responseText.replace(/\\s+/g, " ").slice(0, 180);
+            }
         }
 
-        throw new Error(errorMessage);
+        throw new Error(
+            `API ${r.status}: ${errorMessage}${requestId ? ` (request ID: ${requestId})` : ""}`,
+        );
     }
 
     return path.includes("/export") ? r.blob() : r.json();
@@ -351,7 +357,7 @@ function App() {
                 )}
 
                 {page === "dashboard" && (
-                    <button onClick={() => go("add")}>Add trip</button>
+                    <button className="dashboard-add-trip" onClick={() => go("add")}>Add trip</button>
                 )}
 
                 {page === "add" && (
