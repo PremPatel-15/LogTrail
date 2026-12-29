@@ -20,7 +20,7 @@ import History from "./History";
 const env = import.meta.env;
 
 const sb = createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY, {
-    auth: { persistSession: false },
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 });
 
 async function call(
@@ -29,11 +29,14 @@ async function call(
     method = body ? "POST" : "GET",
 ) {
     const { data } = await sb.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) throw new Error("Your session has expired. Please sign in again.");
+    if (!env.VITE_API_URL) throw new Error("API URL is not configured. Please contact the administrator.");
 
     const r = await fetch(env.VITE_API_URL + path, {
         method,
         headers: {
-            authorization: `Bearer ${data.session?.access_token}`,
+            authorization: `Bearer ${token}`,
             "content-type": "application/json",
         },
         body: body ? JSON.stringify(body) : undefined,
@@ -172,7 +175,7 @@ function Report({
     if (data === undefined) return <p>Loading trips…</p>;
 
     if (data === null) {
-        return <button onClick={() => location.reload()}>Reload</button>;
+        return <section className="panel empty-state" role="alert"><h2>We could not load this report</h2><p>Please check your connection and try again. Your saved trips have not been changed.</p><button onClick={() => location.reload()}>Try again</button></section>;
     }
 
     let rows: any[][] = data.rows;
@@ -202,6 +205,7 @@ function Report({
         });
 
     if (mode === "dashboard") {
+        const hasTrips = data.rows.length > 0;
         return (
             <>
                 <div className="panel facts">
@@ -225,6 +229,8 @@ function Report({
                         </div>
                     ))}
                 </div>
+
+                {!hasTrips && <section className="panel empty-state"><h2>Your logbook is ready</h2><p>No journeys have been recorded for {f.month} yet. Add the first trip to start building this month’s logbook.</p><p className="muted">Use the Add trip page to record the first journey.</p></section>}
 
                 <h2>Distance by vehicle</h2>
 
@@ -381,6 +387,7 @@ const pages: [string, string, any, string][] = [
 
 function App() {
     const [perms, setPerms] = useState<string[]>();
+    const [authChecking, setAuthChecking] = useState(true);
     const [page, setPage] = useState("dashboard");
     const [note, setNote] = useState({ text: "", bad: false });
 
@@ -433,7 +440,27 @@ function App() {
     };
 
     useEffect(() => {
-        if (perms) safe(load);
+        let live = true;
+        const restore = async () => {
+            try {
+                const { data } = await sb.auth.getSession();
+                if (!data.session) { if (live) setPerms([]); return; }
+                const current = await call("/api/me");
+                if (live) setPerms(current);
+            } catch (error) {
+                await sb.auth.signOut();
+                if (live) { setPerms([]); setNote({ text: (error as Error).message || "Please sign in again.", bad: true }); }
+            } finally { if (live) setAuthChecking(false); }
+        };
+        restore();
+        const { data: listener } = sb.auth.onAuthStateChange((_event, session) => {
+            if (!session) setPerms([]);
+        });
+        return () => { live = false; listener.subscription.unsubscribe(); };
+    }, []);
+
+    useEffect(() => {
+        if (perms?.length) safe(load);
     }, [perms]);
 
     useEffect(() => {
@@ -452,7 +479,9 @@ function App() {
         </p>
     );
 
-    if (!perms) {
+    if (authChecking) return <main className="login" aria-live="polite"><h1>LogTrail</h1><p className="muted">Restoring your secure session…</p><div className="skeleton" /></main>;
+
+    if (!perms?.length) {
         return (
             <form
                 className="login"
@@ -567,7 +596,9 @@ function App() {
                     <button onClick={() => go("add")}>Add trip</button>
                 )}
 
-                {page === "add" && (
+                {page === "add" && (!active("vehicles").length || !active("employees").length || !active("destinations").length) && <section className="panel empty-state"><h2>Complete the setup first</h2><p>Before recording a journey, add at least one active vehicle, employee and destination.</p><p>{!active("vehicles").length && <button onClick={() => go("vehicles")}>Set up vehicles</button>} {!active("employees").length && <button onClick={() => go("employees")}>Set up employees</button>} {!active("destinations").length && <button onClick={() => go("destinations")}>Set up destinations</button>}</p></section>}
+
+                {page === "add" && active("vehicles").length > 0 && active("employees").length > 0 && active("destinations").length > 0 && (
                     <form
                         className="panel grid"
                         onInput={(e) => {
@@ -615,6 +646,7 @@ function App() {
                             text="Travel date"
                             name="travel_date"
                             type="date"
+                            defaultValue={new Date().toLocaleDateString("en-CA")}
                         />
 
                         <Pick
@@ -706,7 +738,7 @@ function App() {
                             </form>
                         )}
 
-                        <div className="scroll">
+                        {lists[page].length > 0 ? <div className="scroll">
                             <table>
                                 <thead>
                                     <tr>
@@ -775,11 +807,8 @@ function App() {
                                     ))}
                                 </tbody>
                             </table>
-                        </div>
+                        </div> : <section className="panel empty-state"><h2>No {page} added yet</h2><p>{perms.includes(page + ".manage") ? "Add the first item using the form above." : "Ask an administrator to add this information before recording trips."}</p></section>}
 
-                        {!lists[page].length && (
-                            <p>{busy ? "Loading…" : "Nothing added yet."}</p>
-                        )}
                     </>
                 )}
 
