@@ -13,7 +13,7 @@ import {
     Settings as SettingsIcon,
 } from "lucide-react";
 
-import "./style.css";
+import "./styles/global.css";
 import "./features/auth/styles/auth.css";
 import { Field, Pick, Settings, ask, label } from "./shared/components/ui";
 import TripHistory from "./features/trips/components/TripHistory";
