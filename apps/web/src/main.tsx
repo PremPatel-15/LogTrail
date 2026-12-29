@@ -589,7 +589,7 @@ function App() {
                         mode={page}
                         lists={lists}
                         safe={safe}
-                        canExport={perms.includes("reports.export")}
+                        canExport={perms?.includes("reports.export")}
                     />
                 )}
 
@@ -725,7 +725,7 @@ function App() {
                 {master && listsStatus === "error" && <section className="panel empty-state" role="alert"><h2>Could not load {page}</h2><p>Please check your connection and retry. No saved records have been changed.</p><button onClick={() => safe(load)}>Try again</button></section>}
                 {master && listsStatus === "ready" && (
                     <>
-                        {perms.includes(page + ".manage") && (
+                        {perms?.includes(page + ".manage") && (
                             <form
                                 key={page}
                                 className="panel grid"
@@ -782,7 +782,7 @@ function App() {
                                             </td>
 
                                             <td>
-                                                {perms.includes(
+                                                {perms?.includes(
                                                     page + ".manage",
                                                 ) && (
                                                     <button
@@ -821,7 +821,7 @@ function App() {
                                     ))}
                                 </tbody>
                             </table>
-                        </div> : <section className="panel empty-state"><h2>No {page} added yet</h2><p>{perms.includes(page + ".manage") ? "Add the first item using the form above." : "Ask an administrator to add this information before recording trips."}</p></section>}
+                        </div> : <section className="panel empty-state"><h2>No {page} added yet</h2><p>{perms?.includes(page + ".manage") ? "Add the first item using the form above." : "Ask an administrator to add this information before recording trips."}</p></section>}
 
                     </>
                 )}
