@@ -4,17 +4,24 @@ import express, {
     type NextFunction,
 } from "express";
 import cors from "cors";
-import { createRemoteJWKSet, jwtVerify } from "jose";
+import helmet from "helmet";
+import { randomUUID } from "node:crypto";
+import { createRemoteJWKSet } from "jose";
+import { verifyAccessToken } from "./auth.js";
+import { hasAnyPermission, canUpdateTrip, canDeleteTrip } from "./authorization.js";
+import { consumeSharedRateLimit } from "./rate-limit.js";
+import { logger } from "./logger.js";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import ExcelJS from "exceljs";
 import PDF from "pdfkit";
 import { trip, tripFields } from "./schema.js";
 
-const url = process.env.SUPABASE_URL!;
-const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+const url = process.env.SUPABASE_URL;
+const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const webOrigins = (process.env.WEB_ORIGIN ?? "").split(",").map((x) => x.trim()).filter(Boolean);
 
-if (!url || !serviceKey) {
+if (!url || !serviceKey || webOrigins.length === 0) {
     throw new Error("Missing Supabase backend environment variables");
 }
 
@@ -28,10 +35,36 @@ const jwks = createRemoteJWKSet(
 
 export const app = express();
 
-app.use(
-    cors({ origin: process.env.WEB_ORIGIN }),
-    express.json({ limit: "20kb" }),
-);
+const proxyHops = Number(process.env.TRUST_PROXY_HOPS ?? "0");
+if (!Number.isInteger(proxyHops) || proxyHops < 0 || proxyHops > 3) {
+    throw new Error("TRUST_PROXY_HOPS must be an integer from 0 to 3");
+}
+app.set("trust proxy", proxyHops);
+app.disable("x-powered-by");
+app.use((req, res, next) => {
+    const requestId = randomUUID();
+    res.setHeader("x-request-id", requestId);
+    res.locals.requestId = requestId;
+    next();
+});
+app.use(helmet());
+app.use(cors({
+    origin(origin, callback) {
+        if (!origin || webOrigins.includes(origin)) return callback(null, true);
+        return callback(new Error("Origin not allowed"));
+    },
+    methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Authorization", "Content-Type"],
+    maxAge: 600,
+}));
+app.use(express.json({ limit: "20kb", strict: true }));
+app.use((req, res, next) => {
+    logger.info({ requestId: res.locals.requestId, method: req.method, path: req.path }, "request");
+    res.on("finish", () => logger.info({
+        requestId: res.locals.requestId, method: req.method, path: req.path, statusCode: res.statusCode,
+    }, "response"));
+    next();
+});
 
 class Fail extends Error {
     constructor(
@@ -47,13 +80,7 @@ const run = async (q: PromiseLike<{ data: any; error: any }>) => {
 
     if (!error) return data;
 
-    // Log the actual Supabase error in the backend terminal.
-    console.error("Supabase database error:", {
-        code: error.code,
-        message: error.message,
-        details: error.details,
-        hint: error.hint,
-    });
+    logger.error({ code: error.code }, "Supabase database operation failed");
 
     if (error.code === "23505") {
         throw new Fail(409, "Already exists");
@@ -84,22 +111,21 @@ const guard =
     (need: string[], h: H) =>
     async (req: Request, res: Response, next: NextFunction) => {
         try {
+            const ipAllowed = await consumeSharedRateLimit(db, "ip", req.ip || "unknown", 120, 60);
+            if (!ipAllowed) throw new Fail(429, "Too many requests. Please try again shortly.");
             let id: string;
 
             // Verify Supabase JWT.
             try {
-                const token =
-                    req.headers.authorization?.replace("Bearer ", "") ?? "";
-
-                const { payload } = await jwtVerify(token, jwks, {
-                    issuer: `${url}/auth/v1`,
-                    audience: "authenticated",
-                });
-
-                id = z.string().uuid().parse(payload.sub);
+                const match = /^Bearer ([^\\s]+)$/i.exec(req.headers.authorization ?? "");
+                if (!match) throw new Error("Missing bearer token");
+                id = await verifyAccessToken(match[1], jwks, url);
             } catch {
                 throw new Fail(401, "Sign in again");
             }
+
+            const userAllowed = await consumeSharedRateLimit(db, "user", id, 90, 60);
+            if (!userAllowed) throw new Fail(429, "Too many requests. Please try again shortly.");
 
             // Load the user's profile and assigned permissions.
             const p = await run(
@@ -127,8 +153,7 @@ const guard =
             );
 
             if (
-                need.length &&
-                !need.some((permission) => perms.has(permission))
+                !hasAnyPermission(perms, need)
             ) {
                 throw new Fail(403, "Not allowed");
             }
@@ -150,7 +175,7 @@ const guard =
                 });
 
             if (logError) {
-                console.error("Application audit log failed:", logError);
+                logger.error({ code: logError.code, requestId: res.locals.requestId }, "Application audit log failed");
             }
         } catch (error) {
             next(error);
@@ -260,7 +285,7 @@ app.patch(
 
         if (
             !old ||
-            (!user.perms.has("trips.update_any") && old.entered_by !== user.id)
+            !canUpdateTrip(user.perms, user.id, old.entered_by)
         ) {
             throw new Fail(404, "Trip not found");
         }
@@ -300,9 +325,9 @@ app.get(
             })
             .parse(req.query);
 
-        if (filters.from > filters.to) {
-            throw new Fail(400, "Invalid date range");
-        }
+        if (filters.from > filters.to) throw new Fail(400, "Invalid date range");
+        const span = (Date.parse(filters.to) - Date.parse(filters.from)) / 86400000;
+        if (span > 366) throw new Fail(400, "Date range cannot exceed 366 days");
 
         const all: any[] = [];
 
@@ -409,7 +434,7 @@ async function report(f: z.infer<typeof filters>) {
         );
 
         all.push(...page);
-
+        if (all.length > 10000) throw new Fail(413, "Too many trips. Narrow the date range or filters.");
         if (page.length < 500) break;
     }
 
@@ -556,7 +581,7 @@ app.use((error: any, _req: Request, res: Response, _next: NextFunction) => {
         });
     }
 
-    console.error("Unhandled API error:", error);
+    logger.error({ requestId: res.locals.requestId, errorName: error?.name }, "Unhandled API error");
 
     return res.status(500).json({
         error: "Internal server error",
