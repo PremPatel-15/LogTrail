@@ -1,0 +1,1 @@
+{"name":"logtrail","private":true,"workspaces":["apps/*"],"scripts":{"build":"npm run build -ws","test":"npm test -w api"},"devDependencies":{"vite":"^6.4.6"},"dependencies":{"lucide-react":"^1.96.0"}}
