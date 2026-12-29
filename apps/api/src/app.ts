@@ -55,6 +55,7 @@ app.use(cors({
     },
     methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Authorization", "Content-Type"],
+    exposedHeaders: ["x-request-id"],
     maxAge: 600,
 }));
 app.use(express.json({ limit: "20kb", strict: true }));
@@ -90,6 +91,10 @@ const run = async (q: PromiseLike<{ data: any; error: any }>) => {
         throw new Fail(403, "User profile or requested record not found");
     }
 
+    if (error.code === "42883" || error.code === "PGRST202") {
+        throw new Fail(503, "A required database function is missing. Verify that Supabase migration 003_security_hardening.sql has been applied.");
+    }
+
     if (error.code?.startsWith("23")) {
         throw new Fail(400, "Invalid or inactive value");
     }
@@ -111,7 +116,19 @@ const guard =
     (need: string[], h: H) =>
     async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const ipAllowed = await consumeSharedRateLimit(db, "ip", req.ip || "unknown", 120, 60);
+            const checkLimit = async (scope: string, subject: string, limit: number) => {
+                try {
+                    return await consumeSharedRateLimit(db, scope, subject, limit, 60);
+                } catch (error) {
+                    const code = (error as { code?: string })?.code;
+                    logger.error({ requestId: res.locals.requestId, code }, "Shared rate-limit check failed");
+                    if (code === "42883" || code === "PGRST202") {
+                        throw new Fail(503, "The rate-limit database function is missing. Apply Supabase migration 003_security_hardening.sql.");
+                    }
+                    throw new Fail(503, "Rate-limit storage is temporarily unavailable. Check the API log using the request ID.");
+                }
+            };
+            const ipAllowed = await checkLimit("ip", req.ip || "unknown", 120);
             if (!ipAllowed) throw new Fail(429, "Too many requests. Please try again shortly.");
             let id: string;
 
@@ -124,7 +141,7 @@ const guard =
                 throw new Fail(401, "Sign in again");
             }
 
-            const userAllowed = await consumeSharedRateLimit(db, "user", id, 90, 60);
+            const userAllowed = await checkLimit("user", id, 90);
             if (!userAllowed) throw new Fail(429, "Too many requests. Please try again shortly.");
 
             // Load the user's profile and assigned permissions.
@@ -581,7 +598,7 @@ app.use((error: any, _req: Request, res: Response, _next: NextFunction) => {
         });
     }
 
-    logger.error({ requestId: res.locals.requestId, errorName: error?.name }, "Unhandled API error");
+    logger.error({ requestId: res.locals.requestId, errorName: error?.name, errorCode: error?.code }, "Unhandled API error");
 
     return res.status(500).json({
         error: "Internal server error",
