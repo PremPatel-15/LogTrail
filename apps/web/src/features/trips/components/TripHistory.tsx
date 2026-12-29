@@ -1,5 +1,5 @@
 import {useEffect,useState} from 'react';
-import {Field,Pick,ask,label} from './ui';
+import {Field,Pick,ask,label} from '../../../shared/components/ui';
 const day=(d:Date)=>d.toLocaleDateString('en-CA'), dmy=(d:string)=>d.split('-').reverse().join('-');
 export default function History({call,lists,perms,safe,say}:any){
  const now=new Date();
