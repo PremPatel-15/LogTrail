@@ -68,6 +68,7 @@ export default function Report({
     const [search, setSearch] = useState("");
     const [newest, setNewest] = useState(true);
     const [page, setPage] = useState(0);
+    const [retry, setRetry] = useState(0);
 
     const query = new URLSearchParams(
         Object.entries(f).filter((x) => x[1]),
@@ -93,7 +94,7 @@ export default function Report({
         return () => {
             live = false;
         };
-    }, [query]);
+    }, [query, retry]);
 
     const set = (k: string) => (e: any) => {
         const value = e.target.value;
@@ -110,7 +111,7 @@ export default function Report({
     if (data === undefined) return <p>Loading trips…</p>;
 
     if (data === null) {
-        return <button onClick={() => location.reload()}>Reload</button>;
+        return <button onClick={() => setRetry((value) => value + 1)}>Retry loading trips</button>;
     }
 
     let rows: any[][] = data.rows;
