@@ -342,6 +342,7 @@ function App() {
                         lists={lists}
                         safe={safe}
                         canExport={(perms ?? []).includes("reports.export")}
+                        onAddTrip={() => go("add")}
                     />
                 )}
 
@@ -356,9 +357,7 @@ function App() {
                     />
                 )}
 
-                {page === "dashboard" && (
-                    <button className="dashboard-add-trip" onClick={() => go("add")}>Add trip</button>
-                )}
+
 
                 {page === "add" && (
                     <TripForm busy={busy} active={active} km={km} setDirty={setDirty} setKm={setKm} safe={safe} say={say} call={call} />
