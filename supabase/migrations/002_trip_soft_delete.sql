@@ -18,3 +18,8 @@ on conflict do nothing;
 insert into public.role_permissions(role_id, permission_key)
 values ('entry', 'trips.delete_own')
 on conflict do nothing;
+
+-- Entry users need read access to the dashboard's monthly summary.
+insert into public.role_permissions(role_id, permission_key)
+values ('entry', 'reports.read')
+on conflict do nothing;
