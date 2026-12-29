@@ -91,6 +91,10 @@ const run = async (q: PromiseLike<{ data: any; error: any }>) => {
         throw new Fail(403, "User profile or requested record not found");
     }
 
+    if (error.code === "42501") {
+        throw new Fail(503, "The API database role is missing table or sequence privileges. Apply Supabase migration 004_api_service_role_grants.sql.");
+    }
+
     if (error.code === "42883" || error.code === "PGRST202") {
         throw new Fail(503, "A required database function is missing. Verify that Supabase migration 003_security_hardening.sql has been applied.");
     }
