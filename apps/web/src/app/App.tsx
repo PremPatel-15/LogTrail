@@ -203,11 +203,14 @@ function App() {
 
     return (
         <div className="shell">
-            <nav className={menu ? "open" : ""}>
+            <nav id="primary-navigation" aria-label="Primary navigation" className={menu ? "open" : ""}>
                 <b>LogTrail</b>
 
                 <button
                     className="menu"
+                    type="button"
+                    aria-label={menu ? "Close navigation menu" : "Open navigation menu"}
+                    aria-controls="primary-navigation"
                     aria-expanded={menu}
                     onClick={() => setMenu(!menu)}
                 >
@@ -291,7 +294,7 @@ function App() {
                         )}
 
                         <div className="scroll">
-                            <table>
+                            <table className="cards">
                                 <thead>
                                     <tr>
                                         <th>Name</th>
@@ -303,9 +306,9 @@ function App() {
                                 <tbody>
                                     {lists[page].map((x: any) => (
                                         <tr key={x.id}>
-                                            <td>{x[key]}</td>
+                                            <td data-label="Name">{x[key]}</td>
 
-                                            <td>
+                                            <td data-label="Status">
                                                 <span
                                                     className={
                                                         x.is_active
@@ -319,7 +322,7 @@ function App() {
                                                 </span>
                                             </td>
 
-                                            <td>
+                                            <td data-label="Action">
                                                 {(perms ?? []).includes(
                                                     page + ".manage",
                                                 ) && (
