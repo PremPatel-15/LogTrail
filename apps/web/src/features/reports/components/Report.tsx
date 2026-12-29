@@ -51,12 +51,14 @@ export default function Report({
     safe,
     canExport,
     call,
+    onAddTrip,
 }: {
     mode: string;
     lists: any;
     safe: any;
     canExport: boolean;
     call: (path: string, body?: object, method?: string) => Promise<any>;
+    onAddTrip: () => void;
 }) {
     const [f, setF] = useState({
         month: thisMonth(),
@@ -111,7 +113,16 @@ export default function Report({
     if (data === undefined) return <p>Loading trips…</p>;
 
     if (data === null) {
-        return <button onClick={() => setRetry((value) => value + 1)}>Retry loading trips</button>;
+        return (
+            <div className="dashboard-actions" aria-label="Dashboard actions">
+                <button type="button" onClick={() => setRetry((value) => value + 1)}>
+                    Retry loading trips
+                </button>
+                <button type="button" onClick={onAddTrip}>
+                    Add trip
+                </button>
+            </div>
+        );
     }
 
     let rows: any[][] = data.rows;
@@ -189,6 +200,10 @@ export default function Report({
                 <h2>Recent trips</h2>
 
                 <Table head={data.head} rows={data.rows.slice(-5).reverse()} />
+
+                <div className="dashboard-actions" aria-label="Dashboard actions">
+                    <button type="button" onClick={onAddTrip}>Add trip</button>
+                </div>
             </>
         );
     }
