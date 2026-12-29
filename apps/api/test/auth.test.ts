@@ -24,7 +24,7 @@ async function setup() {
 }
 
 async function token(
-    privateKey: CryptoKey,
+    privateKey: Awaited<ReturnType<typeof generateKeyPair>>["privateKey"],
     overrides: { issuer?: string; audience?: string; subject?: string; expiry?: string } = {},
 ) {
     return new SignJWT({ role: "authenticated" })
