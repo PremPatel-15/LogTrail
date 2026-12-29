@@ -55,6 +55,7 @@ app.use(cors({
     },
     methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Authorization", "Content-Type"],
+    exposedHeaders: ["x-request-id"],
     maxAge: 600,
 }));
 app.use(express.json({ limit: "20kb", strict: true }));

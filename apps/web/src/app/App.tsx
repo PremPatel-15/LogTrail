@@ -52,7 +52,7 @@ async function call(
             errorMessage = errorData.error || errorData.message || errorMessage;
         } catch {
             if (responseText.trim()) {
-                errorMessage = responseText.replace(/\\s+/g, " ").slice(0, 180);
+                errorMessage = responseText.replace(/\s+/g, " ").slice(0, 180);
             }
         }
 
