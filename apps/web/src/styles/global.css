@@ -52,3 +52,42 @@ html{min-width:320px;scrollbar-gutter:stable}body{overflow-x:hidden}#root{min-he
 /* The generated wordmark already has a transparent canvas; show it at a readable size. */
 .brand-lockup img{display:block;object-fit:contain;object-position:left center}
 @media(max-width:1000px){.brand-lockup img{object-position:left center}}
+
+
+/* Use the separately uploaded Vehicle Travel logo in the dashboard sidebar. */
+.brand-lockup{
+    box-sizing:border-box;
+    width:100%;
+    min-width:0;
+    min-height:0;
+    height:auto;
+    padding:10px 8px 26px;
+    margin:0 0 4px;
+    display:flex;
+    align-items:center;
+    justify-content:flex-start;
+    overflow:visible;
+    flex:0 0 auto;
+}
+.brand-lockup img{
+    display:block;
+    width:100%;
+    max-width:206px;
+    height:auto;
+    max-height:68px;
+    object-fit:contain;
+    object-position:left center;
+    flex:0 1 auto;
+}
+@media(max-width:1000px){
+    .brand-lockup{
+        width:auto;
+        padding:2px 4px 10px;
+        margin:0;
+    }
+    .brand-lockup img{
+        width:154px;
+        max-width:154px;
+        max-height:54px;
+    }
+}

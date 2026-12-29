@@ -303,7 +303,7 @@ function App() {
     return (
         <div className="shell">
             <nav id="primary-navigation" aria-label="Primary navigation" className={menu ? "open" : ""}>
-                <a className="brand-lockup" href="/" aria-label="LogTrail home"><img src="/brand/logtrail-generated.png" alt="LogTrail" /></a>
+                <a className="brand-lockup" href="/" aria-label="LogTrail home"><img src="/brand/logtrail-vehicle-travel.png" alt="LogTrail" /></a>
 
                 <button
                     className="menu"
