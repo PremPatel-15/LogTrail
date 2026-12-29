@@ -258,7 +258,7 @@ function App() {
                 )}
 
                 {page === "add" && (
-                    <TripForm busy={busy} lists={lists} active={active} km={km} setDirty={setDirty} setKm={setKm} safe={safe} say={say} call={call} />
+                    <TripForm busy={busy} active={active} km={km} setDirty={setDirty} setKm={setKm} safe={safe} say={say} call={call} />
                 )}
 
                 {master && (
