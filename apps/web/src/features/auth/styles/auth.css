@@ -52,3 +52,8 @@
 
 /* Use the supplied LogTrail wordmark on desktop and mobile sign-in. */
 .auth-wordmark{min-height:42px}.auth-logo{display:block;width:min(190px,100%);height:auto;max-height:48px;object-fit:contain;object-position:left center}.auth-mobile-brand{min-height:42px}.auth-logo-mobile{width:min(170px,100%);max-height:42px}
+
+
+/* Use the transparent uploaded wordmark with contrast on each background. */
+.auth-logo{filter:grayscale(1) brightness(0) invert(1)}
+@media(max-width:820px){.auth-logo-mobile{filter:none}}

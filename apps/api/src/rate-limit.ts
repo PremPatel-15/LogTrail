@@ -19,7 +19,9 @@ export async function consumeSharedRateLimit(
     });
 
     if (error) {
-        throw new Error("Shared rate-limit store is unavailable");
+        const failure = new Error("Shared rate-limit store is unavailable") as Error & { code?: string };
+        failure.code = error.code;
+        throw failure;
     }
 
     return data === true;

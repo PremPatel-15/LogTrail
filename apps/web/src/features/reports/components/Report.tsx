@@ -111,7 +111,7 @@ export default function Report({
     if (data === undefined) return <p>Loading trips…</p>;
 
     if (data === null) {
-        return <button onClick={() => setRetry((value) => value + 1)}>Retry loading trips</button>;
+        return <button className="dashboard-retry" onClick={() => setRetry((value) => value + 1)}>Retry loading trips</button>;
     }
 
     let rows: any[][] = data.rows;
