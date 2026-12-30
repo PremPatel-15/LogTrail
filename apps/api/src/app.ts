@@ -2,6 +2,7 @@ import express, {
     type Request,
     type Response,
     type NextFunction,
+    type RequestHandler,
 } from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -47,7 +48,10 @@ app.use((req, res, next) => {
     res.locals.requestId = requestId;
     next();
 });
-app.use(helmet());
+// Keep Helmet's ESM runtime import while avoiding a conditional-types mismatch
+// in Vercel's TypeScript build. The runtime export is the callable factory.
+const helmetMiddleware = helmet as unknown as () => RequestHandler;
+app.use(helmetMiddleware());
 app.use(cors({
     origin(origin, callback) {
         if (!origin || webOrigins.includes(origin)) return callback(null, true);
