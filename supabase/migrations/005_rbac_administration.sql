@@ -59,6 +59,7 @@ declare
     v_admin_count integer;
     v_was_admin boolean;
     v_will_be_admin boolean;
+    v_target_active boolean;
     v_old_roles jsonb;
 begin
     perform pg_advisory_xact_lock(hashtext('logtrail_rbac_admin_lock'));
@@ -105,9 +106,14 @@ begin
         where user_id = p_target and role_id = 'admin'
     ) into v_was_admin;
 
+    select (status = 'active')
+      into v_target_active
+      from public.profiles
+     where id = p_target;
+
     v_will_be_admin := 'admin' = any(p_role_ids);
 
-    if v_was_admin and not v_will_be_admin then
+    if v_was_admin and v_target_active and not v_will_be_admin then
         select count(*)
           into v_admin_count
           from public.user_roles ur
@@ -315,6 +321,7 @@ begin
     end if;
 
     if p_status = 'inactive'
+       and v_old_status = 'active'
        and exists (
            select 1 from public.user_roles
            where user_id = p_target and role_id = 'admin'
