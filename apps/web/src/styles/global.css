@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700&display=swap');
 :root{font-family:'DM Sans',system-ui,sans-serif;color:#191919;background:#f6f6f6;font-synthesis:none;text-rendering:optimizeLegibility;font-variant-numeric:tabular-nums;--ink:#191919;--muted:#777;--line:#e5e5e5;--surface:#fff;--canvas:#f6f6f6}
 *{box-sizing:border-box}body{margin:0;min-width:320px;font:14px/1.55 'DM Sans',system-ui,sans-serif;background:var(--canvas);color:var(--ink)}h1,h2,h3{font-family:Manrope,'DM Sans',sans-serif}h1{font-size:25px;letter-spacing:-.045em;margin:0}h2{font-size:17px;letter-spacing:-.025em;margin:24px 0 10px}.muted{color:var(--muted);margin:5px 0 22px}
 .shell{display:grid;grid-template-columns:238px minmax(0,1fr);min-height:100vh}nav{position:sticky;top:0;height:100vh;background:#191919;padding:25px 14px;color:#fff}nav b{display:block;padding:0 12px 28px;font:700 20px Manrope,sans-serif;letter-spacing:-.05em}nav button{display:flex;align-items:center;gap:11px;width:100%;height:43px;margin:3px 0;padding:0 12px;background:transparent;border:1px solid transparent;border-radius:6px;color:#aaa;text-align:left;font-weight:500}nav button:hover:not(:disabled){background:#ffffff0d;color:#fff;filter:none}nav button[aria-current]{background:#ffffff16;border-color:#ffffff12;color:#fff}main{padding:36px clamp(22px,4vw,58px);max-width:1440px;width:100%}
@@ -138,7 +138,6 @@ html{min-width:320px;scrollbar-gutter:stable}body{overflow-x:hidden}#root{min-he
 }
 
 /* White-first LogTrail refresh — Space Mono throughout */
-@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap');
 :root{--ink:#171717;--muted:#858585;--line:#e9e9e6;--surface:#fff;--canvas:#f7f7f5;--soft:#f0f0ed;font-family:'Space Mono',monospace;color:var(--ink);background:var(--canvas)}
 body{font:12px/1.7 'Space Mono',monospace;background:var(--canvas);color:var(--ink)}
 h1,h2,h3,p,button,input,select,table{font-family:'Space Mono',monospace}
