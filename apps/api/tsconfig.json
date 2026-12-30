@@ -1,1 +1,10 @@
-{"compilerOptions":{"target":"ES2022","module":"NodeNext","strict":true,"skipLibCheck":true},"include":["src","api","test"]}
+{
+    "compilerOptions": {
+        "target": "ES2022",
+        "module": "NodeNext",
+        "strict": true,
+        "skipLibCheck": true,
+        "esModuleInterop": true
+    },
+    "include": ["src", "api", "test"]
+}
