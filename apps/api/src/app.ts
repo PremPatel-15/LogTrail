@@ -87,7 +87,7 @@ const run = async (q: PromiseLike<{ data: any; error: any }>) => {
         throw new Fail(409, "Already exists");
     }
 
-    if (error.code === "PGRST116") {
+    if (error.code === "P0002") {\n        throw new Fail(404, "User or role not found");\n    }\n\n    if (error.code === "PGRST116") {
         throw new Fail(403, "User profile or requested record not found");
     }
 
@@ -96,7 +96,7 @@ const run = async (q: PromiseLike<{ data: any; error: any }>) => {
     }
 
     if (error.code === "42883" || error.code === "PGRST202") {
-        throw new Fail(503, "A required database function is missing. Verify that Supabase migration 003_security_hardening.sql has been applied.");
+        throw new Fail(503, "A required database function is missing. Verify that Supabase migrations 003_security_hardening.sql and 005_rbac_administration.sql have been applied.");
     }
 
     if (error.code?.startsWith("23")) {
@@ -233,6 +233,12 @@ app.post("/api/admin/invitations", guard(["users.manage"], async (req, res, acto
     }
     await run(db.rpc("admin_set_user_roles", { p_actor: actor.id, p_target: data.user.id, p_role_ids: input.roleIds }));
     res.status(201).json({ id: data.user.id, email: data.user.email, invited: true });
+}));
+app.patch("/api/admin/users/:id/status", guard(["users.manage"], async (req, res, actor) => {
+    const target = z.string().uuid().parse(req.params.id);
+    const input = z.object({ status: z.enum(["active", "inactive"]) }).parse(req.body);
+    await run(db.rpc("admin_set_user_status", { p_actor: actor.id, p_target: target, p_status: input.status }));
+    res.json({ updated: true });
 }));
 app.put("/api/admin/users/:id/roles", guard(["users.manage"], async (req, res, actor) => {
     const target = z.string().uuid().parse(req.params.id);

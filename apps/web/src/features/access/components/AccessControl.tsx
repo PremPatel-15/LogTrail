@@ -42,7 +42,7 @@ export default function AccessControl({ call, safe, say, busy }: any) {
                 <button disabled={busy}>Send invitation</button>
             </form>
             <h2>People and assigned roles</h2>
-            <div className="scroll"><table className="cards"><thead><tr><th>User</th><th>Account</th><th>Roles</th><th>Action</th></tr></thead><tbody>
+            <div className="scroll"><table className="cards"><thead><tr><th>User</th><th>Account</th><th>Roles</th><th>Access</th><th>Action</th></tr></thead><tbody>
                 {data.users.map(user => <tr key={user.id}>
                     <td data-label="User">{user.display_name || user.email || user.id}<small className="access-email">{user.email}</small></td>
                     <td data-label="Account"><span className={user.status === "active" ? "badge" : "badge off"}>{user.status}</span></td>

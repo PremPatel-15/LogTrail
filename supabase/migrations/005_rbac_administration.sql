@@ -27,7 +27,7 @@ create or replace function public.admin_set_user_roles(
 ) returns void language plpgsql security definer
 set search_path = pg_catalog, public
 as $$
-declare v_admin_count integer; v_was_admin boolean; v_will_admin boolean;
+declare v_admin_count integer; v_was_admin boolean; v_will_admin boolean; v_old_roles jsonb;
 begin
   perform pg_advisory_xact_lock(hashtext('logtrail_rbac_admin_lock'));
   if not exists (
@@ -45,7 +45,7 @@ begin
   if exists(select 1 from unnest(p_role_ids) x where not exists(select 1 from public.roles r where r.id=x)) then
     raise exception 'unknown role' using errcode='23503';
   end if;
-  select exists(select 1 from public.user_roles where user_id=p_target and role_id='admin') into v_was_admin;
+  select coalesce(jsonb_agg(role_id order by role_id),'[]'::jsonb) into v_old_roles from public.user_roles where user_id=p_target;\n  select exists(select 1 from public.user_roles where user_id=p_target and role_id='admin') into v_was_admin;
   v_will_admin := 'admin'=any(p_role_ids);
   if v_was_admin and not v_will_admin then
     select count(*) into v_admin_count from public.user_roles ur
@@ -58,7 +58,7 @@ begin
   select p_target, x from (select distinct unnest(p_role_ids) x) s;
   insert into public.audit_logs(actor,action,target,before,after)
   values(p_actor,'user.roles.updated',p_target,
-    jsonb_build_object('roles',coalesce((select jsonb_agg(role_id) from public.user_roles where user_id=p_target and false),'[]'::jsonb)),
+    jsonb_build_object('roles',v_old_roles),
     jsonb_build_object('roles',to_jsonb(p_role_ids)));
 end;
 $$;
@@ -128,3 +128,32 @@ grant insert on public.roles to service_role;
 grant select on public.permissions to service_role;
 grant select, update on public.profiles to service_role;
 grant insert on public.audit_logs to service_role;
+
+create or replace function public.admin_set_user_status(
+  p_actor uuid, p_target uuid, p_status text
+) returns void language plpgsql security definer
+set search_path = pg_catalog, public
+as $$
+declare v_admin_count integer;
+begin
+  perform pg_advisory_xact_lock(hashtext('logtrail_rbac_admin_lock'));
+  if not exists (
+    select 1 from public.profiles p
+    join public.user_roles ur on ur.user_id=p.id
+    join public.role_permissions rp on rp.role_id=ur.role_id
+    where p.id=p_actor and p.status='active' and rp.permission_key='users.manage'
+  ) then raise exception 'not authorized' using errcode='42501'; end if;
+  if p_status not in ('active','inactive') then raise exception 'invalid status' using errcode='22023'; end if;
+  if not exists(select 1 from public.profiles where id=p_target) then raise exception 'target user not found' using errcode='P0002'; end if;
+  if p_status='inactive' and exists(select 1 from public.user_roles where user_id=p_target and role_id='admin') then
+    select count(*) into v_admin_count from public.user_roles ur join public.profiles p on p.id=ur.user_id
+      where ur.role_id='admin' and p.status='active';
+    if v_admin_count <= 1 then raise exception 'cannot deactivate the last active administrator' using errcode='23514'; end if;
+  end if;
+  update public.profiles set status=p_status where id=p_target;
+  insert into public.audit_logs(actor,action,target,after)
+    values(p_actor,'user.status.updated',p_target,jsonb_build_object('status',p_status));
+end;
+$$;
+revoke all on function public.admin_set_user_status(uuid,uuid,text) from public, anon, authenticated;
+grant execute on function public.admin_set_user_status(uuid,uuid,text) to service_role;
