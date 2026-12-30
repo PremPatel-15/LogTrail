@@ -44,6 +44,28 @@ function Table({ head, rows }: { head: string[]; rows: any[][] }) {
     );
 }
 
+function TrendChart({ rows }: { rows: any[][] }) {
+    const totals = new Map<string, number>();
+    rows.forEach((row) => totals.set(String(row[0]), (totals.get(String(row[0])) ?? 0) + Number(row[7] ?? 0)));
+    const entries = [...totals.entries()].sort(([a], [b]) => a.localeCompare(b));
+    if (!entries.length) return <section className="panel trend-panel"><div className="trend-heading"><h2>Distance trend</h2><span>Daily kilometres</span></div><p className="muted">Your distance trend will appear after the first trip is recorded.</p></section>;
+    const values = entries.map(([, value]) => value);
+    const max = Math.max(...values, 1);
+    const points = values.map((value, index) => ({ x: 8 + (index / Math.max(values.length - 1, 1)) * 584, y: 132 - (value / max) * 112 }));
+    const path = points.map((point, index) => (index ? "L" : "M") + point.x + " " + point.y).join(" ");
+    return <section className="panel trend-panel">
+        <div className="trend-heading"><h2>Distance trend</h2><span>Daily kilometres · {entries.length} travel days</span></div>
+        <svg className="trend-chart" viewBox="0 0 600 150" role="img" aria-label="Line chart showing daily kilometres travelled">
+            <defs><linearGradient id="trendFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#171717" stopOpacity=".13"/><stop offset="100%" stopColor="#171717" stopOpacity="0"/></linearGradient></defs>
+            {[20,60,100,140].map((y) => <line key={y} className="trend-grid" x1="8" x2="592" y1={y} y2={y}/>)}
+            <path className="trend-area" d={path + " L 592 142 L 8 142 Z"}/>
+            <path className="trend-line" d={path}/>
+            {points.map((point,index)=><circle key={index} className="trend-dot" cx={point.x} cy={point.y} r="3.5"><title>{entries[index][0]}: {values[index]} KM</title></circle>)}
+        </svg>
+        <div className="trend-labels"><span>{entries[0][0]}</span><span>{entries[entries.length-1][0]}</span></div>
+    </section>;
+}
+
 // Dashboard, history and monthly logbook share one server report.
 export default function Report({
     mode,
@@ -174,6 +196,8 @@ export default function Report({
                         </div>
                     ))}
                 </div>
+
+                <TrendChart rows={data.rows} />
 
                 <h2>Distance by vehicle</h2>
 
