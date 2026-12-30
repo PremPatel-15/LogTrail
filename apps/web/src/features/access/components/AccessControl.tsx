@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import AppSelect from "../../../components/AppSelect";
 
 type UserRow = {
     id: string;
@@ -124,9 +125,12 @@ export default function AccessControl({ call, safe, say, busy }: Props) {
                         </label>
                         <label>
                             Initial role
-                            <select value={selectedRole} onChange={(event) => setSelectedRole(event.target.value)} required>
-                                {data.roles.map((role) => <option key={role.id} value={role.id}>{role.id}</option>)}
-                            </select>
+                            <AppSelect
+                                value={selectedRole}
+                                onChange={setSelectedRole}
+                                ariaLabel="Initial role"
+                                options={data.roles.map((role) => ({ value: role.id, label: role.id }))}
+                            />
                         </label>
                         <button type="submit" disabled={busy || !data.roles.length}>Send invitation</button>
                     </form>
@@ -189,9 +193,12 @@ export default function AccessControl({ call, safe, say, busy }: Props) {
                     </div>
                     <label className="access-role-select">
                         Role
-                        <select value={selectedRole} onChange={(event) => setSelectedRole(event.target.value)}>
-                            {data.roles.map((role) => <option key={role.id} value={role.id}>{role.id}</option>)}
-                        </select>
+                        <AppSelect
+                            value={selectedRole}
+                            onChange={setSelectedRole}
+                            ariaLabel="Role"
+                            options={data.roles.map((role) => ({ value: role.id, label: role.id }))}
+                        />
                     </label>
                     <div className="access-permissions">
                         {data.permissions.map((permission) => (
