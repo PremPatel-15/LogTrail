@@ -87,7 +87,7 @@ export default function AccessControl({ call, safe, say, busy }: Props) {
 
     const createRole = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        const id = newRole.trim().toLowerCase().replace(/\\s+/g, "-");
+        const id = newRole.trim().toLowerCase().replace(/\s+/g, "-");
         safe(async () => {
             await call("/api/admin/roles", { id, permissionKeys: [] });
             setNewRole("");
