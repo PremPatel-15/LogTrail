@@ -282,3 +282,106 @@ select option:checked{background:#ededeb linear-gradient(#ededeb,#ededeb);color:
 .app-select-check{font-size:13px;color:#171717}
 @keyframes app-select-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.app-select-menu{animation:none}.app-select-trigger svg{transition:none}}
+
+
+/* Scoota-inspired grayscale product system — adapted for LogTrail's data-heavy workspace */
+:root{
+  --ink:#1f1f1f;
+  --muted:#777;
+  --line:#dededb;
+  --surface:#fff;
+  --canvas:#f4f4f2;
+  --soft:#e8e8e8;
+  --sidebar:#e8e8e8;
+}
+html,body,#root{background:var(--canvas);color:var(--ink)}
+body{font-family:'Space Mono',monospace;font-size:12px;line-height:1.65}
+.shell{grid-template-columns:260px minmax(0,1fr);background:var(--canvas)}
+.shell>nav{
+  background:#e8e8e8;
+  border-right:1px solid #d7d7d4;
+  box-shadow:none;
+  padding:28px 18px;
+}
+.shell>nav .brand-lockup{background:transparent;border:0;box-shadow:none}
+.shell>nav button{
+  min-height:46px;height:46px;border-radius:8px;
+  color:#5c5c5c;background:transparent;border:1px solid transparent;
+  font:700 10px/1.3 'Space Mono',monospace;letter-spacing:-.035em;
+  box-shadow:none;transform:none;
+}
+.shell>nav button svg{color:currentColor}
+.shell>nav button:hover:not(:disabled){
+  color:#1f1f1f;background:#f5f5f4;border-color:#dededb;
+  box-shadow:none;transform:none;
+}
+.shell>nav button[aria-current]{
+  color:#fff;background:#1f1f1f;border-color:#1f1f1f;
+  box-shadow:none;
+}
+.shell>main{
+  max-width:1680px;
+  padding:clamp(28px,4vw,60px) clamp(22px,4.5vw,72px);
+}
+.shell>main>h1{
+  color:#1f1f1f;font:700 clamp(23px,2vw,30px)/1.25 'Space Mono',monospace;
+  letter-spacing:-.09em;margin:0 0 8px;
+}
+.shell>main>.muted{color:#777;font-size:10px;margin:0 0 30px}
+.panel,.scroll{
+  background:#fff;border:1px solid #e1e1de;border-radius:12px;
+  box-shadow:0 2px 8px #1f1f1f05;
+}
+.panel{padding:24px;margin-bottom:20px}
+.panel h2,.panel h3{color:#1f1f1f}
+.grid{gap:18px}
+label{color:#5c5c5c;font:700 10px/1.5 'Space Mono',monospace}
+input,select,textarea{
+  background:#fff;color:#1f1f1f;border:1px solid #d9d9d6;
+  border-radius:8px;font:500 11px 'Space Mono',monospace;
+  box-shadow:none;
+}
+input:hover,select:hover,textarea:hover{border-color:#a4a4a4}
+input:focus,select:focus,textarea:focus{
+  outline:0;border-color:#5c5c5c;box-shadow:0 0 0 3px #5c5c5c14;
+}
+button{
+  border-radius:8px;background:#1f1f1f;border:1px solid #1f1f1f;
+  color:#fff;font:700 10px 'Space Mono',monospace;
+  letter-spacing:-.025em;box-shadow:none;
+}
+button:hover:not(:disabled){background:#5c5c5c;border-color:#5c5c5c;box-shadow:none;transform:none}
+button.plain{background:#fff;color:#1f1f1f;border-color:#d8d8d5}
+button.plain:hover:not(:disabled){background:#e8e8e8;border-color:#a4a4a4}
+.scroll{overflow:auto}
+table{background:#fff}
+th{background:#f1f1ef;color:#5c5c5c;font:700 9px 'Space Mono',monospace;letter-spacing:.06em}
+td{color:#333;font:500 10px/1.6 'Space Mono',monospace}
+th,td{border-bottom:1px solid #e8e8e6;padding:14px 16px}
+tbody tr:hover{background:#f7f7f6}
+.badge{background:#f2f2f0;border:1px solid #dededb;color:#5c5c5c}
+.facts strong{color:#1f1f1f;font-family:'Space Mono',monospace;font-size:23px}
+.facts>div{color:#777;font:500 9px 'Space Mono',monospace}
+.app-select-trigger{
+  background:#fff;border:1px solid #d9d9d6;border-radius:8px;
+  color:#1f1f1f;font:600 11px 'Space Mono',monospace;
+  box-shadow:none;
+}
+.app-select-trigger:hover:not(:disabled){background:#f8f8f7;border-color:#a4a4a4}
+.app-select-menu{border:1px solid #dededb;border-radius:9px;box-shadow:0 12px 30px #1f1f1f18}
+.app-select-option{font:500 10px 'Space Mono',monospace}
+.app-select-option:hover:not(:disabled),.app-select-option.is-active{background:#e8e8e8;color:#1f1f1f}
+.app-select-option.is-selected{background:#dededb;color:#1f1f1f}
+.access-permissions{background:#f7f7f6;border-color:#e1e1de}
+@media(max-width:1000px){
+  .shell>nav{background:#e8e8e8;border-bottom:1px solid #d7d7d4;box-shadow:none}
+  .shell>nav .menu{background:#1f1f1f;color:#fff;border-color:#1f1f1f}
+  .shell>nav.open{background:#e8e8e8}
+}
+@media(max-width:600px){
+  .shell>main{padding:22px 14px 32px}
+  .panel{padding:16px;border-radius:10px}
+}
+@media(prefers-reduced-motion:reduce){
+  .shell>nav button,.app-select-trigger{transition:none}
+}
