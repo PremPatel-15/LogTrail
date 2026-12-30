@@ -385,3 +385,74 @@ tbody tr:hover{background:#f7f7f6}
 @media(prefers-reduced-motion:reduce){
   .shell>nav button,.app-select-trigger{transition:none}
 }
+
+
+/* Typography refinement: DM Sans for the interface, Space Mono only for data */
+:root{
+  font-family:'DM Sans',system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  font-synthesis:none;
+  text-rendering:optimizeLegibility;
+  font-optical-sizing:auto;
+}
+body{
+  font-family:'DM Sans',system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  font-size:14px;
+  line-height:1.55;
+  letter-spacing:0;
+}
+h1,h2,h3,h4,h5,h6{
+  font-family:Manrope,'DM Sans',system-ui,sans-serif;
+  letter-spacing:-.035em;
+}
+h1{font-size:clamp(25px,2vw,32px);font-weight:700;line-height:1.2;letter-spacing:-.045em}
+h2{font-size:18px;font-weight:700;line-height:1.35;letter-spacing:-.025em}
+h3{font-size:15px;font-weight:700;line-height:1.4}
+p,span,small,div,li,a,label,legend{
+  font-family:'DM Sans',system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+}
+.muted{font-size:13px;line-height:1.5;letter-spacing:0}
+.shell>nav button{
+  font-family:'DM Sans',system-ui,sans-serif;
+  font-size:13px;font-weight:600;letter-spacing:0;line-height:1.35;
+}
+button{
+  font-family:'DM Sans',system-ui,sans-serif;
+  font-size:13px;font-weight:600;letter-spacing:0;
+}
+input,select,textarea{
+  font-family:'DM Sans',system-ui,sans-serif;
+  font-size:14px;font-weight:400;letter-spacing:0;
+}
+label{font-family:'DM Sans',system-ui,sans-serif;font-size:12px;font-weight:600;letter-spacing:0}
+table,th,td{
+  font-family:'DM Sans',system-ui,sans-serif;
+  letter-spacing:0;
+}
+th{font-size:11px;font-weight:700}
+td{font-size:13px;font-weight:400;line-height:1.5}
+.badge{font-family:'DM Sans',system-ui,sans-serif;font-size:11px;font-weight:600}
+.app-select{font-family:'DM Sans',system-ui,sans-serif}
+.app-select-trigger{
+  font-family:'DM Sans',system-ui,sans-serif;
+  font-size:13px;font-weight:500;letter-spacing:0;
+}
+.app-select-option{
+  font-family:'DM Sans',system-ui,sans-serif;
+  font-size:13px;font-weight:500;letter-spacing:0;
+}
+.facts>div{font-family:'DM Sans',system-ui,sans-serif;font-size:12px;line-height:1.45}
+.facts strong{
+  font-family:'Space Mono',monospace;
+  font-size:clamp(22px,2.2vw,29px);
+  font-variant-numeric:tabular-nums;
+  letter-spacing:-.055em;
+}
+.trend-heading span,.trend-labels{font-family:'DM Sans',system-ui,sans-serif;font-size:11px}
+p[role=status]:not(:empty){font-family:'DM Sans',system-ui,sans-serif;font-size:13px;line-height:1.45}
+@media(max-width:700px){
+  h1{font-size:25px}
+  h2{font-size:17px}
+  .shell>nav button{font-size:13px}
+  th{font-size:10px}
+  td{font-size:12px}
+}
