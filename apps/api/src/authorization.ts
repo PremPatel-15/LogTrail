@@ -22,3 +22,19 @@ export function canDeleteTrip(
     return granted.has("trips.delete") ||
         (granted.has("trips.delete_own") && enteredBy === userId);
 }
+
+
+/** Union all permissions granted by a user's assigned roles. */
+export function getEffectivePermissions(
+    rolePermissions: readonly (readonly string[] | null | undefined)[],
+): Set<string> {
+    const effective = new Set<string>();
+    for (const permissions of rolePermissions) {
+        for (const permission of permissions ?? []) {
+            if (typeof permission === "string" && permission.length > 0) {
+                effective.add(permission);
+            }
+        }
+    }
+    return effective;
+}
