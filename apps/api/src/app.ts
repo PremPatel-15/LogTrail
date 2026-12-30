@@ -211,6 +211,47 @@ app.get(
     }),
 );
 
+// Administrator RBAC endpoints. The users.manage permission is checked on every request.
+app.get("/api/admin/users", guard(["users.manage"], async (_req, res) => {
+    const users = await run(db.from("profiles").select("id,email,display_name,status,user_roles(role_id)").order("created_at"));
+    res.json(users.map((u: any) => ({ id: u.id, email: u.email, display_name: u.display_name, status: u.status, roles: (u.user_roles ?? []).map((r: any) => r.role_id) })));
+}));
+app.get("/api/admin/roles", guard(["users.manage"], async (_req, res) => {
+    const [roles, permissions] = await Promise.all([
+        run(db.from("roles").select("id,role_permissions(permission_key)").order("id")),
+        run(db.from("permissions").select("key").order("key")),
+    ]);
+    res.json({ roles: roles.map((r: any) => ({ id: r.id, permissions: (r.role_permissions ?? []).map((p: any) => p.permission_key) })), permissions: permissions.map((p: any) => p.key) });
+}));
+app.post("/api/admin/invitations", guard(["users.manage"], async (req, res, actor) => {
+    const input = z.object({ email: z.string().trim().email().max(254), roleIds: z.array(z.string().min(2).max(40)).max(20).default(["entry"]) }).parse(req.body);
+    if (!input.roleIds.length) throw new Fail(400, "Choose at least one role.");
+    const { data, error } = await db.auth.admin.inviteUserByEmail(input.email);
+    if (error) {
+        logger.error({ code: error.code }, "Account invitation failed");
+        throw new Fail(400, "Could not invite this email. Check whether the account already exists and email delivery is configured.");
+    }
+    await run(db.rpc("admin_set_user_roles", { p_actor: actor.id, p_target: data.user.id, p_role_ids: input.roleIds }));
+    res.status(201).json({ id: data.user.id, email: data.user.email, invited: true });
+}));
+app.put("/api/admin/users/:id/roles", guard(["users.manage"], async (req, res, actor) => {
+    const target = z.string().uuid().parse(req.params.id);
+    const input = z.object({ roleIds: z.array(z.string().min(2).max(40)).max(20) }).parse(req.body);
+    await run(db.rpc("admin_set_user_roles", { p_actor: actor.id, p_target: target, p_role_ids: input.roleIds }));
+    res.json({ updated: true });
+}));
+app.put("/api/admin/roles/:id/permissions", guard(["users.manage"], async (req, res, actor) => {
+    const roleId = z.string().regex(/^[a-z][a-z0-9_-]{1,39}$/).parse(req.params.id);
+    const input = z.object({ permissionKeys: z.array(z.string().min(1).max(100)).max(100) }).parse(req.body);
+    await run(db.rpc("admin_set_role_permissions", { p_actor: actor.id, p_role_id: roleId, p_permission_keys: input.permissionKeys }));
+    res.json({ updated: true });
+}));
+app.post("/api/admin/roles", guard(["users.manage"], async (req, res, actor) => {
+    const input = z.object({ id: z.string().regex(/^[a-z][a-z0-9_-]{1,39}$/), permissionKeys: z.array(z.string().min(1).max(100)).max(100).default([]) }).parse(req.body);
+    await run(db.rpc("admin_create_role", { p_actor: actor.id, p_role_id: input.id, p_permission_keys: input.permissionKeys }));
+    res.status(201).json({ created: true });
+}));
+
 // Master data validation schemas.
 const masters = {
     vehicles: z.object({
