@@ -571,3 +571,33 @@ p[role=status]:not(:empty){font-family:'DM Sans',system-ui,sans-serif;font-size:
     max-height: 62px;
   }
 }
+
+/* Balance the whitespace around the sidebar logo: equal top and bottom
+   breathing room before the first navigation item. */
+@media (min-width: 1001px) {
+  .shell > nav#primary-navigation {
+    padding: 0 18px 28px;
+  }
+
+  .shell > nav#primary-navigation > .brand-lockup {
+    box-sizing: border-box;
+    flex: 0 0 auto;
+    min-height: 0;
+    height: auto;
+    margin: 0;
+    padding: 54px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+  }
+
+  .shell > nav#primary-navigation > .brand-lockup img {
+    display: block;
+    width: min(230px, 100%);
+    max-width: 230px;
+    height: auto;
+    max-height: none;
+    object-fit: contain;
+    object-position: left center;
+  }
+}
