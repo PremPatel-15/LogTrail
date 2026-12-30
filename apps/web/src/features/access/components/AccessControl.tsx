@@ -12,8 +12,8 @@ type RoleRow = { id: string; permissions: string[] };
 type AccessData = { users: UserRow[]; roles: RoleRow[]; permissions: string[] };
 
 type Props = {
-    call: (path: string, body?: unknown, method?: string) => Promise<any>;
-    safe: (work: () => Promise<unknown>) => void;
+    call: (path: string, body?: object, method?: string) => Promise<any>;
+    safe: (work: () => Promise<unknown>) => Promise<void>;
     say: (message: string) => void;
     busy: boolean;
 };
