@@ -514,8 +514,8 @@ p[role=status]:not(:empty){font-family:'DM Sans',system-ui,sans-serif;font-size:
   }
 
   .shell > nav#primary-navigation > .brand-lockup {
-    min-height: 104px;
-    flex-basis: 104px;
+    min-height: 78px;
+    flex-basis: 78px;
     padding: 14px 8px 30px;
     align-items: center;
   }
