@@ -32,7 +32,7 @@ $$;
 
 drop trigger if exists auth_user_profile_sync on auth.users;
 create trigger auth_user_profile_sync
-after insert or update of email, raw_user_meta_data on auth.users
+after insert or update on auth.users
 for each row execute function public.sync_auth_profile();
 
 -- The built-in admin role receives the user-management permission. Its other
