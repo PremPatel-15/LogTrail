@@ -8,7 +8,7 @@ import helmet from "helmet";
 import { randomUUID } from "node:crypto";
 import { createRemoteJWKSet } from "jose";
 import { verifyAccessToken } from "./auth.js";
-import { hasAnyPermission, canUpdateTrip, canDeleteTrip } from "./authorization.js";
+import { hasAnyPermission, canUpdateTrip, canDeleteTrip, getEffectivePermissions } from "./authorization.js";
 import { consumeSharedRateLimit } from "./rate-limit.js";
 import { logger } from "./logger.js";
 import { createClient } from "@supabase/supabase-js";
@@ -164,11 +164,10 @@ const guard =
             }
 
             const userRoles = p.user_roles ?? [];
-
-            const perms = new Set<string>(
-                userRoles.flatMap((u: any) =>
-                    (u.roles?.role_permissions ?? []).map(
-                        (r: any) => r.permission_key,
+            const perms = getEffectivePermissions(
+                userRoles.map((userRole: any) =>
+                    (userRole.roles?.role_permissions ?? []).map(
+                        (rolePermission: any) => rolePermission.permission_key,
                     ),
                 ),
             );
