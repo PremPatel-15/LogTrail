@@ -14,7 +14,7 @@ export default function SignIn({ busy, error, onSubmit }: SignInProps) {
             <section className="auth-brand" aria-label="LogTrail">
                 <div className="auth-brand-inner">
                     <div className="auth-wordmark">
-                        <img className="auth-logo" src="/brand/logtrail-generated.png" alt="LogTrail" />
+                        <img className="auth-logo" src="/brand/primary-logo.svg" alt="LogTrail" />
                     </div>
                     <div className="auth-brand-copy">
                         <span className="auth-eyebrow">OFFICE VEHICLE LOGBOOK</span>
