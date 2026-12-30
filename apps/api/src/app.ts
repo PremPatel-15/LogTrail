@@ -228,7 +228,7 @@ app.get("/api/admin/users", guard(["users.manage"], async (_req, res) => {
         status: u.status,
         roles: (u.user_roles ?? []).map((r: any) => r.role_id),
     })));
-});
+}));
 
 app.get("/api/admin/roles", guard(["users.manage"], async (_req, res) => {
     const [roles, permissions] = await Promise.all([
