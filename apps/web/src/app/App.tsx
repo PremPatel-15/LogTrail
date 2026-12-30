@@ -19,6 +19,7 @@ import TripHistory from "../features/trips/components/TripHistory";
 import Report from "../features/reports/components/Report";
 import SignIn from "../features/auth/components/SignIn";
 import TripForm from "../features/trips/components/TripForm";
+import AccessControl from "../features/access/components/AccessControl";
 
 const env = import.meta.env;
 
@@ -88,6 +89,7 @@ const pages: [string, string, any, string][] = [
     ["employees", "Employees", Users, "People who travel"],
     ["destinations", "Destinations", MapPin, "Places offered in the trip form"],
     ["settings", "Settings", SettingsIcon, "Your session"],
+    ["access", "Access control", Users, "Manage users, roles and permissions"],
 ];
 
 function App() {
@@ -316,7 +318,7 @@ function App() {
                     Menu
                 </button>
 
-                {pages.map(([id, text, Icon]) => (
+                {pages.filter(([id]) => id !== "access" || (perms ?? []).includes("users.manage")).map(([id, text, Icon]) => (
                     <button
                         key={id}
                         aria-current={id === page ? "page" : undefined}
@@ -468,6 +470,8 @@ function App() {
                         )}
                     </>
                 )}
+
+                {page === "access" && (perms ?? []).includes("users.manage") && <AccessControl call={call} safe={safe} say={say} busy={busy} />}
 
                 {page === "settings" && (
                     <Settings
