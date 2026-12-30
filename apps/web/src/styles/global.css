@@ -546,3 +546,28 @@ p[role=status]:not(:empty){font-family:'DM Sans',system-ui,sans-serif;font-size:
     max-height: 52px;
   }
 }
+
+/* The supplied horizontal SVG is tightly cropped to its actual artwork.
+   Size it by width so the full wordmark stays legible in the sidebar. */
+.brand-lockup img {
+  width: min(200px, 100%);
+  height: auto;
+  max-height: 68px;
+  object-fit: contain;
+  object-position: left center;
+}
+
+@media (min-width: 1001px) {
+  .shell > nav#primary-navigation > .brand-lockup {
+    min-height: 100px;
+    flex-basis: 100px;
+    padding: 12px 8px 26px;
+  }
+}
+
+@media (max-width: 1000px) {
+  nav#primary-navigation .brand-lockup img {
+    width: min(180px, 100%);
+    max-height: 62px;
+  }
+}
