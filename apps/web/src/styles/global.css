@@ -136,3 +136,31 @@ html{min-width:320px;scrollbar-gutter:stable}body{overflow-x:hidden}#root{min-he
         max-height:none;
     }
 }
+
+
+/* Access control: account, role and permission administration */
+.access-panel{display:grid;gap:20px}
+.access-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.access-heading h2,.access-section-heading h3{margin:0 0 5px}
+.access-heading p,.access-section-heading p{margin:0}
+.access-tabs{display:flex;gap:8px;flex-wrap:wrap}
+.access-tabs button{width:auto}
+.access-section-heading{margin-top:8px}
+.access-invite{grid-template-columns:minmax(200px,1fr) minmax(160px,.55fr) auto;align-items:end}
+.access-create-role{grid-template-columns:minmax(200px,1fr) auto;align-items:end;max-width:640px}
+.access-role-select{display:grid;gap:8px;max-width:360px}
+.access-email{display:block;margin-top:5px;color:#858585;font-size:9px;overflow-wrap:anywhere}
+.access-checks,.access-permissions{display:flex;flex-wrap:wrap;gap:10px 16px}
+.access-checks label,.access-permissions label{display:inline-flex;align-items:center;gap:8px;font-size:10px;font-weight:500}
+.access-checks input,.access-permissions input{width:15px;height:15px;min-height:15px;margin:0;accent-color:#171717}
+.access-permissions{margin:0 0 15px;padding:17px;border:1px solid #e9e9e6;border-radius:10px;background:#fafaf9}
+.access-actions{display:flex;gap:7px;flex-wrap:wrap}
+.access-actions button{height:36px;min-height:36px;padding:0 11px}
+.access-note{margin:0;color:#777;font-size:10px}
+.access-users-table th{white-space:nowrap}
+@media(max-width:760px){
+ .access-invite,.access-create-role{grid-template-columns:minmax(0,1fr)}
+ .access-tabs{width:100%}
+ .access-tabs button{flex:1}
+ .access-actions{display:grid;grid-template-columns:1fr 1fr}
+}
