@@ -456,3 +456,45 @@ p[role=status]:not(:empty){font-family:'DM Sans',system-ui,sans-serif;font-size:
   th{font-size:10px}
   td{font-size:12px}
 }
+
+/* Keep every primary-navigation item inside the desktop sidebar.
+   Explicit flex sizing prevents the final item from collapsing or escaping
+   the sidebar when the viewport height is constrained. */
+@media (min-width: 1001px) {
+  .shell {
+    grid-template-columns: 260px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .shell > nav#primary-navigation {
+    position: sticky;
+    inset: 0 auto auto 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    height: 100dvh;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+    box-sizing: border-box;
+  }
+
+  .shell > nav#primary-navigation > button:not(.menu) {
+    position: static;
+    inset: auto;
+    display: flex;
+    flex: 0 0 46px;
+    align-self: stretch;
+    width: 100%;
+    min-width: 0;
+    height: 46px;
+    min-height: 46px;
+    margin: 1px 0;
+    box-sizing: border-box;
+  }
+
+  .shell > nav#primary-navigation > .brand-lockup {
+    flex: 0 0 72px;
+  }
+}
