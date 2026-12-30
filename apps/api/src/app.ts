@@ -87,7 +87,11 @@ const run = async (q: PromiseLike<{ data: any; error: any }>) => {
         throw new Fail(409, "Already exists");
     }
 
-    if (error.code === "P0002") {\n        throw new Fail(404, "User or role not found");\n    }\n\n    if (error.code === "PGRST116") {
+    if (error.code === "P0002") {
+        throw new Fail(404, "User or role not found");
+    }
+
+    if (error.code === "PGRST116") {
         throw new Fail(403, "User profile or requested record not found");
     }
 
