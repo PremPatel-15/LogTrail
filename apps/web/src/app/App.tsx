@@ -229,7 +229,13 @@ function App() {
     }
 
     if (authScreen === "recovery") {
-        return <AuthRecovery mode="update" supabase={sb} onBack={() => setAuthScreen("signin")} onComplete={() => setAuthScreen("signin")} />;
+        const finishRecovery = async () => {
+            await sb.auth.signOut({ scope: "local" });
+            setPerms(undefined);
+            setUserId(undefined);
+            setAuthScreen("signin");
+        };
+        return <AuthRecovery mode="update" supabase={sb} onBack={finishRecovery} onComplete={finishRecovery} />;
     }
 
     if (authScreen === "forgot") {
