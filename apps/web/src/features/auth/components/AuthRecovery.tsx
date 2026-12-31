@@ -61,8 +61,6 @@ export default function AuthRecovery({
             if (updateError) throw updateError;
 
             setUpdated(true);
-            await supabase.auth.signOut({ scope: "local" });
-            onComplete();
         } catch (err) {
             setError((err as Error).message || "Unable to update your password. Request a new reset link.");
         } finally {
@@ -140,13 +138,16 @@ export default function AuthRecovery({
                     )}
 
                     {updated && (
-                        <p className="auth-success" role="status">
-                            Your password has been updated. Sign in using your new password.
-                        </p>
+                        <>
+                            <p className="auth-success" role="status">
+                                Your password has been updated. Continue to sign in using your new password.
+                            </p>
+                            <button className="auth-submit" type="button" onClick={onComplete}>Continue to sign in</button>
+                        </>
                     )}
 
                     <div className="auth-recovery-actions">
-                        <button type="button" className="plain" onClick={onBack}>Back to sign in</button>
+                        <button type="button" className="plain" onClick={mode === "update" ? onComplete : onBack}>Back to sign in</button>
                     </div>
                 </div>
             </section>
