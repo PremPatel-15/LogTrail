@@ -33,7 +33,7 @@ export default function SignIn({ busy, error, onSubmit, onForgotPassword }: Sign
 
             <main className="auth-main">
                 <div className="auth-mobile-brand">
-                    <img className="auth-logo auth-logo-mobile" src="/brand/logtrail-generated.png" alt="LogTrail" />
+                    <img className="auth-logo auth-logo-mobile" src="/brand/primary-logo.svg" alt="LogTrail" />
                 </div>
                 <div className="auth-card">
                     <div className="auth-heading">
