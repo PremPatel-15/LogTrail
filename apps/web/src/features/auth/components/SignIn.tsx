@@ -4,9 +4,10 @@ type SignInProps = {
     busy: boolean;
     error?: string;
     onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+    onForgotPassword: () => void;
 };
 
-export default function SignIn({ busy, error, onSubmit }: SignInProps) {
+export default function SignIn({ busy, error, onSubmit, onForgotPassword }: SignInProps) {
     const [showPassword, setShowPassword] = useState(false);
 
     return (
@@ -54,6 +55,7 @@ export default function SignIn({ busy, error, onSubmit }: SignInProps) {
                                 </button>
                             </span>
                         </label>
+                        <button type="button" className="auth-text-link" onClick={onForgotPassword}>Forgot password?</button>
                         {error && <p className="auth-error" role="alert">{error}</p>}
                         <button className="auth-submit" type="submit" disabled={busy}>
                             {busy ? "Signing in…" : "Sign in"}
