@@ -18,6 +18,7 @@ import { Field, Pick, Settings, ask, label } from "../shared/components/ui";
 import TripHistory from "../features/trips/components/TripHistory";
 import Report from "../features/reports/components/Report";
 import SignIn from "../features/auth/components/SignIn";
+import AuthRecovery from "../features/auth/components/AuthRecovery";
 import TripForm from "../features/trips/components/TripForm";
 import AccessControl from "../features/access/components/AccessControl";
 
@@ -98,6 +99,7 @@ function App() {
     const [authChecking, setAuthChecking] = useState(true);
     const [authError, setAuthError] = useState("");
     const [authRetry, setAuthRetry] = useState(0);
+    const [authScreen, setAuthScreen] = useState<"signin" | "forgot" | "recovery">("signin");
     const [page, setPage] = useState("dashboard");
     const [note, setNote] = useState({ text: "", bad: false });
 
@@ -186,8 +188,10 @@ function App() {
         };
 
         void restore();
-        const { data: authListener } = sb.auth.onAuthStateChange((_event, session) => {
+        const { data: authListener } = sb.auth.onAuthStateChange((event, session) => {
+            if (event === "PASSWORD_RECOVERY") setAuthScreen("recovery");
             if (!session) {
+                setAuthScreen("signin");
                 setUserId(undefined);
                 setPerms(undefined);
                 setPage("dashboard");
@@ -224,6 +228,14 @@ function App() {
         );
     }
 
+    if (authScreen === "recovery") {
+        return <AuthRecovery mode="update" supabase={sb} onBack={() => setAuthScreen("signin")} onComplete={() => setAuthScreen("signin")} />;
+    }
+
+    if (authScreen === "forgot") {
+        return <AuthRecovery mode="request" supabase={sb} onBack={() => setAuthScreen("signin")} onComplete={() => setAuthScreen("signin")} />;
+    }
+
     if (authError && !perms) {
         return (
             <main className="auth-main" aria-live="polite">
@@ -243,6 +255,7 @@ function App() {
             <SignIn
                 busy={busy}
                 error={note.bad ? note.text : ""}
+                onForgotPassword={() => setAuthScreen("forgot")}
                 onSubmit={(e) => {
                     const v = values(e);
                     safe(async () => {
