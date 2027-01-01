@@ -1,13 +1,64 @@
 import {useEffect,useRef,useState} from 'react';
 import AppSelect from '../../components/AppSelect';
+
 export const label=(x:any)=>x.name??x.full_name??x.registration_number;
 const useError=()=>{const [err,set]=useState('');return {err,on:{onInvalid:(e:any)=>{e.preventDefault();set(e.currentTarget.validationMessage)},onInput:()=>set('')}}};
-export function Field({text,...p}:any){const {err,on}=useError();return <label>{text}<input required {...on} {...p} aria-invalid={!!err}/>{err&&<small className="error">{err}</small>}</label>}
+
+function DateField({text,...p}:any){
+ const type=p.type==='month'?'month':'date';
+ const initial=String(p.value??p.defaultValue??'');
+ const [value,setValue]=useState(initial);
+ const [open,setOpen]=useState(false);
+ const [visible,setVisible]=useState(()=>{
+  const d=initial?new Date(type==='month'?initial+'-01':initial+'T12:00:00'):new Date();
+  return new Date(d.getFullYear(),d.getMonth(),1);
+ });
+ const root=useRef<HTMLDivElement>(null);
+ const native=useRef<HTMLInputElement>(null);
+ const {err,on}=useError();
+ useEffect(()=>{if(p.value!==undefined)setValue(String(p.value??''))},[p.value]);
+ useEffect(()=>{
+  const close=(e:PointerEvent)=>{if(!root.current?.contains(e.target as Node))setOpen(false)};
+  const escape=(e:KeyboardEvent)=>{if(e.key==='Escape')setOpen(false)};
+  document.addEventListener('pointerdown',close);document.addEventListener('keydown',escape);
+  const form=native.current?.form;
+  const reset=()=>{const next=String(p.defaultValue??'');setValue(next);const d=next?new Date(type==='month'?next+'-01':next+'T12:00:00'):new Date();setVisible(new Date(d.getFullYear(),d.getMonth(),1));setOpen(false)};
+  form?.addEventListener('reset',reset);
+  return()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',escape);form?.removeEventListener('reset',reset)};
+ },[p.defaultValue,type]);
+ const year=visible.getFullYear(),month=visible.getMonth();
+ const monthLabel=visible.toLocaleDateString(undefined,{month:'long',year:'numeric'});
+ const display=value?new Date(type==='month'?value+'-01':value+'T12:00:00').toLocaleDateString(undefined,type==='month'?{month:'long',year:'numeric'}:{day:'numeric',month:'short',year:'numeric'}):'Choose '+(type==='month'?'month':'date');
+ const commit=(next:string)=>{setValue(next);p.onChange?.({target:{value:next}});if(native.current){native.current.value=next;native.current.dispatchEvent(new Event('input',{bubbles:true}));native.current.dispatchEvent(new Event('change',{bubbles:true}))}setOpen(false)};
+ const shift=(amount:number)=>setVisible(new Date(year,month+amount,1));
+ const days=Array.from({length:new Date(year,month+1,0).getDate()},(_,i)=>i+1);
+ const offset=new Date(year,month,1).getDay();
+ const months=Array.from({length:12},(_,i)=>new Date(year,i,1).toLocaleDateString(undefined,{month:'short'}));
+ return <label className="app-date-field">{text}
+  <div className={'app-date'+(open?' is-open':'')} ref={root}>
+   <input ref={native} className="app-date-native" type={type} name={p.name} value={value} required={p.required??true} min={p.min} max={p.max} tabIndex={-1} aria-hidden="true" onChange={e=>{setValue(e.target.value);p.onChange?.(e)}} {...on}/>
+   <button type="button" className="app-date-trigger" aria-label={text} aria-haspopup="dialog" aria-expanded={open} disabled={p.disabled} onClick={()=>setOpen(v=>!v)}>
+    <span className={value?'':'app-date-placeholder'}>{display}</span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
+   </button>
+   {open&&<div className="app-date-popover" role="dialog" aria-label={type==='month'?'Choose month':'Choose date'}>
+    <div className="app-date-head"><button type="button" aria-label="Previous month" onClick={()=>shift(-1)}>‹</button><strong>{monthLabel}</strong><button type="button" aria-label="Next month" onClick={()=>shift(1)}>›</button></div>
+    {type==='month'?<div className="app-date-months">{months.map((name,i)=><button type="button" className={value===year+'-'+String(i+1).padStart(2,'0')?'is-selected':''} key={name} onClick={()=>commit(year+'-'+String(i+1).padStart(2,'0'))}>{name}</button>)}</div>:
+    <><div className="app-date-week">{['Su','Mo','Tu','We','Th','Fr','Sa'].map(d=><span key={d}>{d}</span>)}</div><div className="app-date-days">{Array.from({length:offset},(_,i)=><span key={'blank'+i}/>)}{days.map(day=>{const next=year+'-'+String(month+1).padStart(2,'0')+'-'+String(day).padStart(2,'0');return <button type="button" key={day} className={value===next?'is-selected':''} onClick={()=>commit(next)}>{day}</button>})}</div></>}
+    <div className="app-date-foot"><button type="button" onClick={()=>commit('')}>Clear</button><button type="button" onClick={()=>{const d=new Date();const next=type==='month'?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'):d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');commit(next)}}>Today</button></div>
+   </div>}
+  </div>
+  {err&&<small className="error">{err}</small>}
+ </label>;
+}
+
+export function Field({text,...p}:any){if(p.type==='date'||p.type==='month')return <DateField text={text} {...p}/>;const {err,on}=useError();return <label>{text}<input required {...on} {...p} aria-invalid={!!err}/>{err&&<small className="error">{err}</small>}</label>}
 export function Pick({text,list,all,...p}:any){
  const {err,on}=useError();
  const initial=String(p.value??p.defaultValue??'');
  const [value,setValue]=useState(initial);
  useEffect(()=>{if(p.value!==undefined)setValue(String(p.value??''))},[p.value]);
+ const nativeRef=useRef<HTMLSelectElement>(null);
  useEffect(()=>{
   const form=nativeRef.current?.form;
   if(!form)return;
@@ -15,7 +66,6 @@ export function Pick({text,list,all,...p}:any){
   form.addEventListener('reset',reset);
   return()=>form.removeEventListener('reset',reset);
  },[p.defaultValue]);
- const nativeRef=useRef<HTMLSelectElement>(null);
  const required=p.required??!all;
  const options=[{value:'',label:all??'Choose'},...list.map((x:any)=>({value:String(x.id),label:String(label(x))}))];
  const change=(next:string)=>{setValue(next);p.onChange?.({target:{value:next}})};
