@@ -464,7 +464,7 @@ app.get(
             const page = await run(
                 db
                     .from("vehicle_trips")
-                    .select("*")
+                    .select("*,accompanying_employee:employees!vehicle_trips_accompanying_employee_id_fkey(full_name)")
                     .is("deleted_at", null)
                     .gte("travel_date", filters.from)
                     .lte("travel_date", filters.to)
@@ -519,7 +519,8 @@ const filters = z.object({
 
 const head = [
     "Date",
-    "Person",
+    "Employee",
+    "Accompanying senior",
     "Vehicle",
     "From",
     "Destination",
@@ -540,7 +541,7 @@ async function report(f: z.infer<typeof filters>) {
         let q = db
             .from("vehicle_trips")
             .select(
-                "*,employees(full_name),vehicles(registration_number),destinations(name)",
+                "*,employee:employees!vehicle_trips_employee_id_fkey(full_name),accompanying_employee:employees!vehicle_trips_accompanying_employee_id_fkey(full_name),vehicles(registration_number),destinations(name)",
             )
             .gte("travel_date", `${f.month}-01`)
             .lt("travel_date", next)
@@ -569,7 +570,8 @@ async function report(f: z.infer<typeof filters>) {
 
     const rows = all.map((t) => [
         t.travel_date,
-        t.employees?.full_name ?? "",
+        t.employee?.full_name ?? "",
+        t.accompanying_employee?.full_name ?? "",
         t.vehicles?.registration_number ?? "",
         t.starting_location,
         [t.destinations?.name, t.destination_details]
@@ -609,7 +611,7 @@ app.get(
 
         const names = [
             f.employeeId && r.rows[0]?.[1],
-            f.vehicleId && r.rows[0]?.[2],
+            f.vehicleId && r.rows[0]?.[3],
         ]
             .filter(Boolean)
             .join(", ");
@@ -629,7 +631,7 @@ app.get(
 
             doc.fontSize(14).text(title).fontSize(8).moveDown();
 
-            const widths = [60, 90, 80, 80, 110, 55, 55, 50, 200];
+            const widths = [55, 85, 90, 75, 75, 100, 50, 50, 50, 170];
 
             const drawLine = (row: any[]) => {
                 const height =
