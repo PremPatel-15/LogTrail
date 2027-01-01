@@ -151,7 +151,7 @@ const guard =
             const jwtStarted = Date.now();
             let id: string;
             try {
-                const match = /^Bearer\\s+(\\S+)$/i.exec(req.headers.authorization ?? "");
+                const match = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? "");
                 if (!match) throw new Error("Missing bearer token");
                 id = await verifyAccessToken(match[1], jwks, url);
             } catch {
