@@ -1,12 +1,12 @@
 import {useEffect,useState} from 'react';
 import {Field,Pick,ask,label} from '../../../shared/components/ui';
 const day=(d:Date)=>d.toLocaleDateString('en-CA'), dmy=(d:string)=>d.split('-').reverse().join('-');
-export default function History({call,lists,perms,safe,say,userId}:any){
+export default function History({call,lists,perms,safe,say,userId,refreshKey}:any){
  const now=new Date();
  const [f,setF]=useState({from:day(new Date(now.getFullYear(),now.getMonth(),1)),to:day(now)});
  const [rows,setRows]=useState<any[]>(),[q,setQ]=useState({search:'',vehicle:'',employee:''}),[sort,setSort]=useState({i:0,dir:-1}),[page,setPage]=useState(0),[open,setOpen]=useState<any>(),[edit,setEdit]=useState(false);
- const load=()=>safe(async()=>{setRows(undefined);try{setRows(await call(`/api/trips?from=${f.from}&to=${f.to}`))}catch(e){setRows([]);throw e}});
- useEffect(()=>{load()},[f]);
+ const load=()=>safe(async()=>{try{setRows(await call(`/api/trips?from=${f.from}&to=${f.to}`))}catch(e){if(!rows)setRows([]);throw e}});
+ useEffect(()=>{load()},[f,refreshKey]);
  const find=(n:string,id:string)=>{const x=lists[n].find((x:any)=>x.id===id);return x?label(x):''};
  const cells=(t:any)=>[t.travel_date,find('employees',t.employee_id),t.senior_id?find('seniors',t.senior_id):'-',find('vehicles',t.vehicle_id),find('destinations',t.destination_id),+t.total_km];
  const head=['Date','Employee','Accompanying senior','Vehicle','Destination','Total KM'];
