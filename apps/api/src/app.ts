@@ -146,7 +146,7 @@ const guard =
                 checkLimit("ip", req.ip || "unknown", 120),
                 (async () => {
                     try {
-                        const match = /^Bearer (\\S+)$/i.exec(req.headers.authorization ?? "");
+                        const match = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? "");
                         if (!match) throw new Error("Missing bearer token");
                         return await verifyAccessToken(match[1], jwks, url);
                     } catch {
