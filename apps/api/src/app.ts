@@ -464,7 +464,7 @@ app.get(
             const page = await run(
                 db
                     .from("vehicle_trips")
-                    .select("*,accompanying_employee:employees!vehicle_trips_accompanying_employee_id_fkey(full_name)")
+                    .select("*")
                     .is("deleted_at", null)
                     .gte("travel_date", filters.from)
                     .lte("travel_date", filters.to)
