@@ -42,7 +42,7 @@ function invalidateApiCache(userId?: string) {
 }
 
 function cacheDuration(path: string) {
-    if (/^\\/api\\/(vehicles|employees|seniors|destinations)$/.test(path)) return 5 * 60_000;
+    if (["/api/vehicles", "/api/employees", "/api/seniors", "/api/destinations"].includes(path)) return 5 * 60_000;
     if (path.startsWith("/api/trips?") || path.startsWith("/api/reports/monthly?")) return 30_000;
     return 0;
 }
@@ -78,7 +78,7 @@ async function call(path: string, body?: object, method = body ? "POST" : "GET")
                 const errorData = JSON.parse(responseText);
                 errorMessage = errorData.error || errorData.message || errorMessage;
             } catch {
-                if (responseText.trim()) errorMessage = responseText.replace(/\\s+/g, " ").slice(0, 180);
+                if (responseText.trim()) errorMessage = responseText.replace(/\s+/g, " ").slice(0, 180);
             }
             throw new Error(`API ${r.status}: ${errorMessage}${requestId ? ` (request ID: ${requestId})` : ""}`);
         }
