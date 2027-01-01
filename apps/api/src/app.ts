@@ -595,7 +595,7 @@ async function report(f: z.infer<typeof filters>) {
     );
 
     // Keep the common single-page report to one database round trip.
-    let all = firstPage;
+    let all: any[] = firstPage;
     if (firstPage.length === 500) {
         let countQuery = db
             .from("vehicle_trips")
@@ -631,7 +631,7 @@ async function report(f: z.infer<typeof filters>) {
         all = [firstPage, ...remainingPages].flat();
     }
 
-    const rows = all.map((t) => [
+    const rows: any[][] = all.map((t: any) => [
         t.travel_date,
         t.employee?.full_name ?? "",
         t.senior?.full_name ?? "",
@@ -651,7 +651,7 @@ async function report(f: z.infer<typeof filters>) {
         rows,
         total:
             rows.reduce(
-                (sum, row) => sum + Math.round((row[8] as number) * 10),
+                (sum: number, row: any[]) => sum + Math.round((row[8] as number) * 10),
                 0,
             ) / 10,
     };
