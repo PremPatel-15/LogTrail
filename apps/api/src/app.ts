@@ -164,7 +164,7 @@ const guard =
             // The verified user ID lets the database consume both fixed-window
             // rate limits and read live RBAC permissions in one RPC call.
             const authorizationStarted = Date.now();
-            let authorization;
+            let authorization: Awaited<ReturnType<typeof authorizeApiRequest>>;
             try {
                 authorization = await authorizeApiRequest(db, req.ip || "unknown", id, 120, 90, 60);
             } catch (error) {
