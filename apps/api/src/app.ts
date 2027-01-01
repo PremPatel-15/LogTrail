@@ -10,7 +10,7 @@ import { randomUUID } from "node:crypto";
 import { createRemoteJWKSet } from "jose";
 import { verifyAccessToken } from "./auth.js";
 import { hasAnyPermission, canUpdateTrip, canDeleteTrip, getEffectivePermissions } from "./authorization.js";
-import { consumeSharedRateLimit } from "./rate-limit.js";
+import { authorizeApiRequest, consumeSharedRateLimit } from "./rate-limit.js";
 import { logger } from "./logger.js";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -59,7 +59,7 @@ app.use(cors({
     },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Authorization", "Content-Type"],
-    exposedHeaders: ["x-request-id"],
+    exposedHeaders: ["x-request-id", "Server-Timing"],
     maxAge: 600,
 }));
 app.use(express.json({ limit: "20kb", strict: true }));
@@ -114,6 +114,11 @@ const run = async (q: PromiseLike<{ data: any; error: any }>) => {
     throw new Fail(500, "Request failed");
 };
 
+function appendServerTiming(res: Response, metric: string, durationMs: number) {
+    const existing = res.getHeader("Server-Timing");
+    const entry = metric + ";dur=" + Math.max(0, durationMs).toFixed(1);
+    res.setHeader("Server-Timing", existing ? String(existing) + ", " + entry : entry);
+}
 type H = (
     req: Request,
     res: Response,
@@ -132,7 +137,7 @@ const guard =
                 try {
                     return await consumeSharedRateLimit(db, scope, subject, limit, 60);
                 } catch (error) {
-                    const code = (error as { code?: string })?.code;
+                    const code = (error as { code?: string }).code;
                     logger.error({ requestId: res.locals.requestId, code }, "Shared rate-limit check failed");
                     if (code === "42883" || code === "PGRST202") {
                         throw new Fail(503, "The rate-limit database function is missing. Apply Supabase migration 003_security_hardening.sql.");
@@ -140,72 +145,66 @@ const guard =
                     throw new Fail(503, "Rate-limit storage is temporarily unavailable. Check the API log using the request ID.");
                 }
             };
-            // IP throttling and JWT verification are independent, so run them
-            // together instead of making every request wait for two network hops.
-            const [ipAllowed, id] = await Promise.all([
-                checkLimit("ip", req.ip || "unknown", 120),
-                (async () => {
-                    try {
-                        const match = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? "");
-                        if (!match) throw new Error("Missing bearer token");
-                        return await verifyAccessToken(match[1], jwks, url);
-                    } catch {
-                        throw new Fail(401, "Sign in again");
-                    }
-                })(),
-            ]);
-            if (!ipAllowed) throw new Fail(429, "Too many requests. Please try again shortly.");
 
-            // User throttling and the permission lookup are also independent
-            // once the JWT subject is verified. Both checks remain fail-closed.
-            const [userAllowed, p] = await Promise.all([
-                checkLimit("user", id, 90),
-                run(
-                    db
-                        .from("profiles")
-                        .select(
-                            "status,user_roles(roles(role_permissions(permission_key)))",
-                        )
-                        .eq("id", id)
-                        .single(),
-                ),
-            ]);
-            if (!userAllowed) throw new Fail(429, "Too many requests. Please try again shortly.");
+            // Verify the JWT before trusting its subject. Invalid or missing
+            // tokens still consume the IP limit, preserving brute-force defence.
+            const jwtStarted = Date.now();
+            let id: string;
+            try {
+                const match = /^Bearer\s+(\S+)$/i.exec(req.headers.authorization ?? "");
+                if (!match) throw new Error("Missing bearer token");
+                id = await verifyAccessToken(match[1], jwks, url);
+            } catch {
+                const ipAllowed = await checkLimit("ip", req.ip || "unknown", 120);
+                if (!ipAllowed) throw new Fail(429, "Too many requests. Please try again shortly.");
+                throw new Fail(401, "Sign in again");
+            }
+            const jwtDuration = Date.now() - jwtStarted;
 
-            // Load the user's profile and assigned permissions.
-            if (!p || p.status !== "active") {
+            // The verified user ID lets the database consume both fixed-window
+            // rate limits and read live RBAC permissions in one RPC call.
+            const authorizationStarted = Date.now();
+            let authorization: Awaited<ReturnType<typeof authorizeApiRequest>>;
+            try {
+                authorization = await authorizeApiRequest(db, req.ip || "unknown", id, 120, 90, 60);
+            } catch (error) {
+                const code = (error as { code?: string }).code;
+                logger.error({ requestId: res.locals.requestId, code }, "API authorization lookup failed");
+                if (code === "42883" || code === "PGRST202") {
+                    throw new Fail(503, "The combined authorization function is missing. Apply Supabase migration 009_combined_api_authorization.sql.");
+                }
+                throw new Fail(503, "Authorization storage is temporarily unavailable. Check the API log using the request ID.");
+            }
+
+            const authorizationDuration = Date.now() - authorizationStarted;
+            if (!authorization.ipAllowed || !authorization.userAllowed) {
+                throw new Fail(429, "Too many requests. Please try again shortly.");
+            }
+            if (authorization.status !== "active") {
                 throw new Fail(403, "Account is inactive or unavailable");
             }
 
-            const userRoles = p.user_roles ?? [];
-            const perms = getEffectivePermissions(
-                userRoles.map((userRole: any) =>
-                    (userRole.roles?.role_permissions ?? []).map(
-                        (rolePermission: any) => rolePermission.permission_key,
-                    ),
-                ),
-            );
-
-            if (
-                !hasAnyPermission(perms, need)
-            ) {
+            const perms = getEffectivePermissions([authorization.permissions]);
+            if (!hasAnyPermission(perms, need)) {
                 throw new Fail(403, "Not allowed");
             }
 
-            const start = Date.now();
+            // Expose timings in browser DevTools to separate JWT and database delays.
+            appendServerTiming(res, "jwt", jwtDuration);
+            appendServerTiming(res, "authz", authorizationDuration);
 
+            const started = Date.now();
             res.locals.user = id;
-
             await h(req, res, { id, perms });
 
-            // Audit logging.
+            // Application logging remains separate from response generation.
             const { error: logError } = await db
                 .from("application_logs")
                 .insert({
                     user_id: id,
-                    action: `${req.method} ${req.route.path}`,
+                    action: req.method + " " + req.route.path,
                     status_code: res.statusCode,
-                    duration_ms: Date.now() - start,
+                    duration_ms: Date.now() - started,
                 });
 
             if (logError) {
@@ -468,6 +467,7 @@ app.get(
         const span = (Date.parse(filters.to) - Date.parse(filters.from)) / 86400000;
         if (span > 366) throw new Fail(400, "Date range cannot exceed 366 days");
 
+        const dataStarted = Date.now();
         const all: any[] = [];
 
         for (let offset = 0; ; offset += 500) {
@@ -484,10 +484,10 @@ app.get(
             );
 
             all.push(...page);
-
             if (page.length < 500) break;
         }
 
+        appendServerTiming(res, "trips", Date.now() - dataStarted);
         res.json(all);
     }),
 );
@@ -608,7 +608,10 @@ async function report(f: z.infer<typeof filters>) {
 app.get(
     "/api/reports/monthly",
     guard(["reports.read"], async (req, res) => {
-        res.json(await report(filters.parse(req.query)));
+        const reportStarted = Date.now();
+        const result = await report(filters.parse(req.query));
+        appendServerTiming(res, "report", Date.now() - reportStarted);
+        res.json(result);
     }),
 );
 

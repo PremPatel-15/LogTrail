@@ -92,3 +92,8 @@
 .auth-success{padding:12px 14px;border:1px solid #d9e7dc;border-radius:8px;background:#f7fbf7;color:#315d3d;font-size:13px;line-height:1.6}
 .auth-recovery-copy{margin:0 0 22px;color:#777;font:12px/1.8 'DM Sans',sans-serif}
 .auth-recovery-actions button{width:auto}
+
+
+/* Give session restoration a clear first-paint without rendering protected content. */
+.auth-loading .auth-logo{margin:0 auto 18px}
+.auth-loading p{text-align:center}

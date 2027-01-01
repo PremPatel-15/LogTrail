@@ -275,7 +275,17 @@ function App() {
     if (authChecking) {
         return (
             <main className="auth-main" aria-live="polite">
-                <p className="muted">Restoring your secure session…</p>
+                <section className="auth-card auth-loading" role="status" aria-label="Restoring secure session">
+                    <img
+                        className="auth-logo"
+                        src="/brand/primary-logo.svg"
+                        alt="LogTrail"
+                        width="2834"
+                        height="970"
+                        fetchPriority="high"
+                    />
+                    <p className="muted">Restoring your secure session…</p>
+                </section>
             </main>
         );
     }
@@ -376,7 +386,7 @@ function App() {
     return (
         <div className="shell">
             <nav id="primary-navigation" aria-label="Primary navigation" className={menu ? "open" : ""}>
-                <a className="brand-lockup" href="/" aria-label="LogTrail home"><img src="/brand/primary-logo.svg" alt="LogTrail" /></a>
+                <a className="brand-lockup" href="/" aria-label="LogTrail home"><img src="/brand/primary-logo.svg" alt="LogTrail" width="2834" height="970" fetchPriority="high" /></a>
 
                 <button
                     className="menu"
