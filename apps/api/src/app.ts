@@ -335,6 +335,10 @@ const masters = {
         full_name: z.string().trim().min(1).max(100),
     }),
 
+    seniors: z.object({
+        full_name: z.string().trim().min(1).max(100),
+    }),
+
     destinations: z.object({
         name: z.string().trim().min(1).max(100),
     }),
@@ -547,7 +551,7 @@ async function report(f: z.infer<typeof filters>) {
         let q = db
             .from("vehicle_trips")
             .select(
-                "*,employee:employees!vehicle_trips_employee_id_fkey(full_name),accompanying_employee:employees!vehicle_trips_accompanying_employee_id_fkey(full_name),vehicles(registration_number),destinations(name)",
+                "*,employee:employees!vehicle_trips_employee_id_fkey(full_name),senior:seniors!vehicle_trips_senior_id_fkey(full_name),vehicles(registration_number),destinations(name)",
             )
             .gte("travel_date", `${f.month}-01`)
             .lt("travel_date", next)
@@ -577,7 +581,7 @@ async function report(f: z.infer<typeof filters>) {
     const rows = all.map((t) => [
         t.travel_date,
         t.employee?.full_name ?? "",
-        t.accompanying_employee?.full_name ?? "",
+        t.senior?.full_name ?? "",
         t.vehicles?.registration_number ?? "",
         t.starting_location,
         [t.destinations?.name, t.destination_details]
