@@ -8,7 +8,7 @@ export default function History({call,lists,perms,safe,say,userId}:any){
  const load=()=>safe(async()=>{setRows(undefined);try{setRows(await call(`/api/trips?from=${f.from}&to=${f.to}`))}catch(e){setRows([]);throw e}});
  useEffect(()=>{load()},[f]);
  const find=(n:string,id:string)=>{const x=lists[n].find((x:any)=>x.id===id);return x?label(x):''};
- const cells=(t:any)=>[t.travel_date,find('employees',t.employee_id),t.accompanying_employee_id?find('employees',t.accompanying_employee_id):'-',find('vehicles',t.vehicle_id),find('destinations',t.destination_id),+t.total_km];
+ const cells=(t:any)=>[t.travel_date,find('employees',t.employee_id),t.senior_id?find('seniors',t.senior_id):'-',find('vehicles',t.vehicle_id),find('destinations',t.destination_id),+t.total_km];
  const head=['Date','Employee','Accompanying senior','Vehicle','Destination','Total KM'];
  const shown=(rows??[]).filter(t=>(!q.vehicle||t.vehicle_id===q.vehicle)&&(!q.employee||t.employee_id===q.employee)&&[...cells(t),t.reason,t.starting_location].join(' ').toLowerCase().includes(q.search.toLowerCase()))
   .sort((a,b)=>{const x=cells(a)[sort.i],y=cells(b)[sort.i];return (x>y?1:x<y?-1:0)*sort.dir});
@@ -24,7 +24,7 @@ export default function History({call,lists,perms,safe,say,userId}:any){
  <p><button className="plain" disabled={!page} onClick={()=>setPage(page-1)}>Previous</button> <button className="plain" disabled={(page+1)*20>=shown.length} onClick={()=>setPage(page+1)}>Next</button> {shown.length} trips</p>
  {open&&<div className="modal" role="dialog" aria-modal="true" aria-label="Trip details"><div>{edit?<form className="grid" onSubmit={save}>
   <Field text="Travel date" name="travel_date" type="date" defaultValue={open.travel_date}/>{[['Vehicle','vehicle_id','vehicles'],['Employee','employee_id','employees'],['Destination','destination_id','destinations']].map(([t,n,l])=><Pick key={n} text={t} name={n} defaultValue={open[n]} list={lists[l].filter((x:any)=>x.is_active||x.id===open[n])}/>)}
-  <Pick text="Accompanying senior (optional)" name="accompanying_employee_id" all="No accompanying senior" required={false} defaultValue={open.accompanying_employee_id??''} list={lists.employees.filter((x:any)=>x.is_active||x.id===open.accompanying_employee_id)}/>
+  <Pick text="Accompanying senior (optional)" name="senior_id" all="No accompanying senior" required={false} defaultValue={open.senior_id??''} list={lists.seniors.filter((x:any)=>x.is_active||x.id===open.senior_id)}/>
   <Field text="Starting location" name="starting_location" defaultValue={open.starting_location}/><Field text="Destination details" name="destination_details" required={false} defaultValue={open.destination_details??''}/><Field text="Starting KM" name="starting_km" type="number" step="0.1" min="0" defaultValue={open.starting_km}/><Field text="Ending KM" name="ending_km" type="number" step="0.1" min="0" defaultValue={open.ending_km}/><Field text="Journey purpose" name="reason" defaultValue={open.reason}/><button>Save changes</button></form>
   :<><h2>Trip on {dmy(open.travel_date)}</h2>{[...head.slice(1).map((h,i)=>[h,cells(open)[i+1]]),['From',open.starting_location],['Details',open.destination_details],['Odometer',`${open.starting_km} to ${open.ending_km}`],['Purpose',open.reason]].map(([k,v])=><p key={k as string}><b>{k}:</b> {v||'-'}</p>)}{canEdit(open)&&<button onClick={()=>setEdit(true)}>Edit</button>} {canDelete(open)&&<button className="plain error" onClick={remove}>Delete</button>}</>}
   <p><button className="plain" onClick={close}>Close</button></p></div></div>}</>;
