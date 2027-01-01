@@ -38,7 +38,7 @@ export default function SignIn({ busy, error, onSubmit, onForgotPassword }: Sign
                 <div className="auth-card">
                     <div className="auth-heading">
                         <span className="auth-eyebrow">WELCOME BACK</span>
-                        <h2>Sign in to LogTrail</h2>
+                        <h2>Log in</h2>
                         <p>Enter your work account details to continue.</p>
                     </div>
                     <form className="auth-form" onSubmit={onSubmit}>
@@ -58,7 +58,7 @@ export default function SignIn({ busy, error, onSubmit, onForgotPassword }: Sign
                         <button type="button" className="auth-text-link" onClick={onForgotPassword}>Forgot password?</button>
                         {error && <p className="auth-error" role="alert">{error}</p>}
                         <button className="auth-submit" type="submit" disabled={busy}>
-                            {busy ? "Signing in…" : "Sign in"}
+                            {busy ? "Logging in…" : "Log in"}
                             {!busy && <span aria-hidden="true">→</span>}
                         </button>
                     </form>
