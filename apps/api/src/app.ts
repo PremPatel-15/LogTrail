@@ -468,22 +468,38 @@ app.get(
         const span = (Date.parse(filters.to) - Date.parse(filters.from)) / 86400000;
         if (span > 366) throw new Fail(400, "Date range cannot exceed 366 days");
 
-        // Get the matching row count once, then fetch independent pages in
-        // parallel. This avoids the previous one-network-round-trip-per-page loop.
+        const firstPage = await run(
+            db
+                .from("vehicle_trips")
+                .select("*")
+                .is("deleted_at", null)
+                .gte("travel_date", filters.from)
+                .lte("travel_date", filters.to)
+                .order("travel_date")
+                .order("id")
+                .range(0, 499),
+        );
+
+        // Most date ranges fit in one page, so avoid an unnecessary COUNT query.
+        // When more pages exist, count once and fetch the remaining pages together.
+        if (firstPage.length < 500) {
+            res.json(firstPage);
+            return;
+        }
+
         const countResult = await db
             .from("vehicle_trips")
             .select("id", { count: "exact", head: true })
             .is("deleted_at", null)
             .gte("travel_date", filters.from)
             .lte("travel_date", filters.to);
-
         if (countResult.error) {
             await run(Promise.resolve({ data: null, error: countResult.error }));
         }
 
-        const pageCount = Math.ceil((countResult.count ?? 0) / 500);
-        const pages = await Promise.all(
-            Array.from({ length: pageCount }, (_, index) =>
+        const pageCount = Math.ceil((countResult.count ?? firstPage.length) / 500);
+        const remainingPages = await Promise.all(
+            Array.from({ length: Math.max(0, pageCount - 1) }, (_, index) =>
                 run(
                     db
                         .from("vehicle_trips")
@@ -493,12 +509,12 @@ app.get(
                         .lte("travel_date", filters.to)
                         .order("travel_date")
                         .order("id")
-                        .range(index * 500, index * 500 + 499),
+                        .range((index + 1) * 500, (index + 1) * 500 + 499),
                 ),
             ),
         );
 
-        res.json(pages.flat());
+        res.json([firstPage, ...remainingPages].flat());
     }),
 );
 
@@ -555,52 +571,65 @@ async function report(f: z.infer<typeof filters>) {
 
     const next = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
 
-    // Count first so all report pages can be requested concurrently rather
-    // than waiting for each 500-row page before starting the next one.
-    let countQuery = db
-        .from("vehicle_trips")
-        .select("id", { count: "exact", head: true })
-        .gte("travel_date", `${f.month}-01`)
-        .lt("travel_date", next)
-        .is("deleted_at", null);
+    const buildReportQuery = () => {
+        let q = db
+            .from("vehicle_trips")
+            .select(
+                "*,employee:employees!vehicle_trips_employee_id_fkey(full_name),senior:seniors!vehicle_trips_senior_id_fkey(full_name),vehicles(registration_number),destinations(name)",
+            )
+            .gte("travel_date", `${f.month}-01`)
+            .lt("travel_date", next)
+            .is("deleted_at", null);
 
-    if (f.employeeId) countQuery = countQuery.eq("employee_id", f.employeeId);
-    if (f.vehicleId) countQuery = countQuery.eq("vehicle_id", f.vehicleId);
+        if (f.employeeId) q = q.eq("employee_id", f.employeeId);
+        if (f.vehicleId) q = q.eq("vehicle_id", f.vehicleId);
+        return q;
+    };
 
-    const countResult = await countQuery;
-    if (countResult.error) {
-        await run(Promise.resolve({ data: null, error: countResult.error }));
-    }
-    const totalRows = countResult.count ?? 0;
-    if (totalRows > 10000) {
-        throw new Fail(413, "Too many trips. Narrow the date range or filters.");
-    }
-
-    const pageCount = Math.ceil(totalRows / 500);
-    const pages = await Promise.all(
-        Array.from({ length: pageCount }, (_, index) => {
-            let q = db
-                .from("vehicle_trips")
-                .select(
-                    "*,employee:employees!vehicle_trips_employee_id_fkey(full_name),senior:seniors!vehicle_trips_senior_id_fkey(full_name),vehicles(registration_number),destinations(name)",
-                )
-                .gte("travel_date", `${f.month}-01`)
-                .lt("travel_date", next)
-                .is("deleted_at", null);
-
-            if (f.employeeId) q = q.eq("employee_id", f.employeeId);
-            if (f.vehicleId) q = q.eq("vehicle_id", f.vehicleId);
-
-            return run(
-                q
-                    .order("travel_date")
-                    .order("starting_km")
-                    .order("id")
-                    .range(index * 500, index * 500 + 499),
-            );
-        }),
+    const firstPage = await run(
+        buildReportQuery()
+            .order("travel_date")
+            .order("starting_km")
+            .order("id")
+            .range(0, 499),
     );
-    const all = pages.flat();
+
+    // Keep the common single-page report to one database round trip.
+    let all = firstPage;
+    if (firstPage.length === 500) {
+        let countQuery = db
+            .from("vehicle_trips")
+            .select("id", { count: "exact", head: true })
+            .gte("travel_date", `${f.month}-01`)
+            .lt("travel_date", next)
+            .is("deleted_at", null);
+
+        if (f.employeeId) countQuery = countQuery.eq("employee_id", f.employeeId);
+        if (f.vehicleId) countQuery = countQuery.eq("vehicle_id", f.vehicleId);
+
+        const countResult = await countQuery;
+        if (countResult.error) {
+            await run(Promise.resolve({ data: null, error: countResult.error }));
+        }
+        const totalRows = countResult.count ?? firstPage.length;
+        if (totalRows > 10000) {
+            throw new Fail(413, "Too many trips. Narrow the date range or filters.");
+        }
+
+        const pageCount = Math.ceil(totalRows / 500);
+        const remainingPages = await Promise.all(
+            Array.from({ length: Math.max(0, pageCount - 1) }, (_, index) =>
+                run(
+                    buildReportQuery()
+                        .order("travel_date")
+                        .order("starting_km")
+                        .order("id")
+                        .range((index + 1) * 500, (index + 1) * 500 + 499),
+                ),
+            ),
+        );
+        all = [firstPage, ...remainingPages].flat();
+    }
 
     const rows = all.map((t) => [
         t.travel_date,
