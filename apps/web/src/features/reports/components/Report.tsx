@@ -73,6 +73,7 @@ export default function Report({
     safe,
     canExport,
     call,
+    refreshKey,
     onAddTrip,
 }: {
     mode: string;
@@ -81,6 +82,7 @@ export default function Report({
     safe: any;
     canExport: boolean;
     call: (path: string, body?: object, method?: string) => Promise<any>;
+    refreshKey: number;
 }) {
     const [f, setF] = useState({
         month: thisMonth(),
@@ -101,7 +103,6 @@ export default function Report({
     useEffect(() => {
         let live = true;
 
-        setData(undefined);
         setPage(0);
 
         safe(async () => {
@@ -118,7 +119,7 @@ export default function Report({
         return () => {
             live = false;
         };
-    }, [query, retry]);
+    }, [query, retry, refreshKey]);
 
     const set = (k: string) => (e: any) => {
         const value = e.target.value;

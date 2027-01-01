@@ -28,44 +28,74 @@ const sb = createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_ANON_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 });
 
-async function call(
-    path: string,
-    body?: object,
-    method = body ? "POST" : "GET",
-) {
-    const { data } = await sb.auth.getSession();
+const responseCache = new Map<string, { expiresAt: number; value: any }>();
+const pendingReads = new Map<string, Promise<any>>();
 
-    const r = await fetch(env.VITE_API_URL + path, {
-        method,
-        headers: {
-            authorization: `Bearer ${data.session?.access_token}`,
-            "content-type": "application/json",
-        },
-        body: body ? JSON.stringify(body) : undefined,
-    });
-
-    if (!r.ok) {
-        const requestId = r.headers.get("x-request-id");
-        let errorMessage = r.statusText || "Request failed";
-        const responseText = await r.text();
-
-        try {
-            const errorData = JSON.parse(responseText);
-            errorMessage = errorData.error || errorData.message || errorMessage;
-        } catch {
-            if (responseText.trim()) {
-                errorMessage = responseText.replace(/\s+/g, " ").slice(0, 180);
-            }
-        }
-
-        throw new Error(
-            `API ${r.status}: ${errorMessage}${requestId ? ` (request ID: ${requestId})` : ""}`,
-        );
+function invalidateApiCache(userId?: string) {
+    if (!userId) {
+        responseCache.clear();
+        pendingReads.clear();
+        return;
     }
-
-    return path.includes("/export") ? r.blob() : r.json();
+    for (const key of responseCache.keys()) if (key.startsWith(userId + ":")) responseCache.delete(key);
+    for (const key of pendingReads.keys()) if (key.startsWith(userId + ":")) pendingReads.delete(key);
 }
 
+function cacheDuration(path: string) {
+    if (["/api/vehicles", "/api/employees", "/api/seniors", "/api/destinations"].includes(path)) return 5 * 60_000;
+    if (path.startsWith("/api/trips?") || path.startsWith("/api/reports/monthly?")) return 30_000;
+    return 0;
+}
+
+async function call(path: string, body?: object, method = body ? "POST" : "GET") {
+    const { data } = await sb.auth.getSession();
+    const userId = data.session?.user.id;
+    const verb = method.toUpperCase();
+    const ttl = verb === "GET" && !path.includes("/export") ? cacheDuration(path) : 0;
+    const cacheKey = userId ? `${userId}:${path}` : "";
+
+    if (ttl && cacheKey) {
+        const cached = responseCache.get(cacheKey);
+        if (cached && cached.expiresAt > Date.now()) return cached.value;
+        const pending = pendingReads.get(cacheKey);
+        if (pending) return pending;
+    }
+
+    const request = (async () => {
+        const r = await fetch(env.VITE_API_URL + path, {
+            method: verb,
+            headers: {
+                authorization: `Bearer ${data.session?.access_token}`,
+                "content-type": "application/json",
+            },
+            body: body ? JSON.stringify(body) : undefined,
+        });
+        if (!r.ok) {
+            const requestId = r.headers.get("x-request-id");
+            let errorMessage = r.statusText || "Request failed";
+            const responseText = await r.text();
+            try {
+                const errorData = JSON.parse(responseText);
+                errorMessage = errorData.error || errorData.message || errorMessage;
+            } catch {
+                if (responseText.trim()) errorMessage = responseText.replace(/\s+/g, " ").slice(0, 180);
+            }
+            throw new Error(`API ${r.status}: ${errorMessage}${requestId ? ` (request ID: ${requestId})` : ""}`);
+        }
+
+        const value = path.includes("/export") ? await r.blob() : await r.json();
+        if (ttl && cacheKey) responseCache.set(cacheKey, { value, expiresAt: Date.now() + ttl });
+        else if (verb !== "GET") invalidateApiCache(userId);
+        return value;
+    })();
+
+    if (ttl && cacheKey) pendingReads.set(cacheKey, request);
+    try {
+        return await request;
+    } finally {
+        if (cacheKey && pendingReads.get(cacheKey) === request) pendingReads.delete(cacheKey);
+    }
+}
 const values = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
@@ -102,6 +132,7 @@ function App() {
     const [authRetry, setAuthRetry] = useState(0);
     const [authScreen, setAuthScreen] = useState<"signin" | "forgot" | "recovery">("signin");
     const [page, setPage] = useState("dashboard");
+    const [refreshKey, setRefreshKey] = useState(0);
     const [note, setNote] = useState({ text: "", bad: false });
 
     const [lists, setLists] = useState<any>({
@@ -157,6 +188,24 @@ function App() {
         if (perms?.length) safe(load);
     }, [perms]);
 
+    // Realtime sends only a generic invalidation signal, never row contents.
+    // All refreshed data still comes from the authenticated API.
+    useEffect(() => {
+        if (!userId) return;
+        const channel = sb
+            .channel("logtrail:refresh")
+            .on("broadcast", { event: "refresh" }, () => {
+                invalidateApiCache();
+                setRefreshKey((value) => value + 1);
+                if (perms?.length) {
+                    void load().catch((error) => setNote({ text: (error as Error).message, bad: true }));
+                    void call("/api/me").then(setPerms).catch(() => setPerms([]));
+                }
+            })
+            .subscribe();
+        return () => { void sb.removeChannel(channel); };
+    }, [userId, perms]);
+
     // Restore the persisted Supabase session before showing the sign-in page.
     useEffect(() => {
         let live = true;
@@ -192,6 +241,7 @@ function App() {
         void restore();
         const { data: authListener } = sb.auth.onAuthStateChange((event, session) => {
             if (event === "PASSWORD_RECOVERY") setAuthScreen("recovery");
+            invalidateApiCache();
             if (!session) {
                 setAuthScreen("signin");
                 setUserId(undefined);
@@ -361,6 +411,7 @@ function App() {
                     <Report
                         key={page}
                         call={call}
+                        refreshKey={refreshKey}
                         mode={page}
                         lists={lists}
                         safe={safe}
@@ -375,6 +426,7 @@ function App() {
                         lists={lists}
                         perms={perms ?? []}
                         userId={userId}
+                        refreshKey={refreshKey}
                         safe={safe}
                         say={say}
                     />
