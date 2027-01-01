@@ -31,7 +31,7 @@ function Table({ head, rows }: { head: string[]; rows: any[][] }) {
                                 <td
                                     key={j}
                                     data-label={head[j]}
-                                    className={j > 4 && j < 8 ? "num" : ""}
+                                    className={j > 5 && j < 9 ? "num" : ""}
                                 >
                                     {j === 0 ? dmy(c) : c}
                                 </td>
@@ -46,7 +46,7 @@ function Table({ head, rows }: { head: string[]; rows: any[][] }) {
 
 function TrendChart({ rows }: { rows: any[][] }) {
     const totals = new Map<string, number>();
-    rows.forEach((row) => totals.set(String(row[0]), (totals.get(String(row[0])) ?? 0) + Number(row[7] ?? 0)));
+    rows.forEach((row) => totals.set(String(row[0]), (totals.get(String(row[0])) ?? 0) + Number(row[8] ?? 0)));
     const entries = [...totals.entries()].sort(([a], [b]) => a.localeCompare(b));
     if (!entries.length) return <section className="panel trend-panel"><div className="trend-heading"><h2>Distance trend</h2><span>Daily kilometres</span></div><p className="muted">Your distance trend will appear after the first trip is recorded.</p></section>;
     const values = entries.map(([, value]) => value);
@@ -207,7 +207,7 @@ export default function Report({
                               data.rows.reduce(
                                   (a: any, r: any) => ({
                                       ...a,
-                                      [r[2]]: (a[r[2]] ?? 0) + r[7],
+                                      [r[3]]: (a[r[3]] ?? 0) + r[8],
                                   }),
                                   {},
                               ),
