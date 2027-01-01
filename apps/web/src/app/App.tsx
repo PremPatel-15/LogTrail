@@ -276,14 +276,7 @@ function App() {
         return (
             <main className="auth-main" aria-live="polite">
                 <section className="auth-card auth-loading" role="status" aria-label="Restoring secure session">
-                    <img
-                        className="auth-logo"
-                        src="/brand/primary-logo.svg"
-                        alt="LogTrail"
-                        width="2834"
-                        height="970"
-                        fetchPriority="high"
-                    />
+                    <MapPin className="auth-loading-pin" size={64} strokeWidth={1.8} aria-hidden="true" />
                     <p className="muted">Restoring your secure session…</p>
                 </section>
             </main>
