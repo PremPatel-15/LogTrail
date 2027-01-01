@@ -12,16 +12,20 @@ const validTrip = {
     ending_km: 110,
 };
 
-test("accepts a trip without an accompanying employee", () => {
-    expect(trip.parse(validTrip).accompanying_employee_id).toBeUndefined();
+test("accepts a trip without an accompanying senior", () => {
+    expect(trip.parse(validTrip).senior_id).toBeUndefined();
 });
 
-test("accepts an optional accompanying employee", () => {
+test("accepts an optional accompanying senior", () => {
     const accompanying = "00000000-0000-4000-8000-000000000004";
-    expect(trip.parse({ ...validTrip, accompanying_employee_id: accompanying }).accompanying_employee_id)
+    expect(trip.parse({ ...validTrip, senior_id: accompanying }).senior_id)
         .toBe(accompanying);
 });
 
-test("accepts an explicitly empty accompanying employee", () => {
-    expect(trip.parse({ ...validTrip, accompanying_employee_id: null }).accompanying_employee_id).toBeNull();
+test("accepts an explicitly empty accompanying senior", () => {
+    expect(trip.parse({ ...validTrip, senior_id: null }).senior_id).toBeNull();
+});
+
+test("normalizes an empty senior selection to null", () => {
+    expect(trip.parse({ ...validTrip, senior_id: "" }).senior_id).toBeNull();
 });

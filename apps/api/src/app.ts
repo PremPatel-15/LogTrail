@@ -140,33 +140,39 @@ const guard =
                     throw new Fail(503, "Rate-limit storage is temporarily unavailable. Check the API log using the request ID.");
                 }
             };
-            const ipAllowed = await checkLimit("ip", req.ip || "unknown", 120);
+            // IP throttling and JWT verification are independent, so run them
+            // together instead of making every request wait for two network hops.
+            const [ipAllowed, id] = await Promise.all([
+                checkLimit("ip", req.ip || "unknown", 120),
+                (async () => {
+                    try {
+                        const match = /^Bearer (\\S+)$/i.exec(req.headers.authorization ?? "");
+                        if (!match) throw new Error("Missing bearer token");
+                        return await verifyAccessToken(match[1], jwks, url);
+                    } catch {
+                        throw new Fail(401, "Sign in again");
+                    }
+                })(),
+            ]);
             if (!ipAllowed) throw new Fail(429, "Too many requests. Please try again shortly.");
-            let id: string;
 
-            // Verify Supabase JWT.
-            try {
-                const match = /^Bearer (\S+)$/i.exec(req.headers.authorization ?? "");
-                if (!match) throw new Error("Missing bearer token");
-                id = await verifyAccessToken(match[1], jwks, url);
-            } catch {
-                throw new Fail(401, "Sign in again");
-            }
-
-            const userAllowed = await checkLimit("user", id, 90);
+            // User throttling and the permission lookup are also independent
+            // once the JWT subject is verified. Both checks remain fail-closed.
+            const [userAllowed, p] = await Promise.all([
+                checkLimit("user", id, 90),
+                run(
+                    db
+                        .from("profiles")
+                        .select(
+                            "status,user_roles(roles(role_permissions(permission_key)))",
+                        )
+                        .eq("id", id)
+                        .single(),
+                ),
+            ]);
             if (!userAllowed) throw new Fail(429, "Too many requests. Please try again shortly.");
 
             // Load the user's profile and assigned permissions.
-            const p = await run(
-                db
-                    .from("profiles")
-                    .select(
-                        "status,user_roles(roles(role_permissions(permission_key)))",
-                    )
-                    .eq("id", id)
-                    .single(),
-            );
-
             if (!p || p.status !== "active") {
                 throw new Fail(403, "Account is inactive or unavailable");
             }
@@ -326,6 +332,10 @@ const masters = {
     }),
 
     employees: z.object({
+        full_name: z.string().trim().min(1).max(100),
+    }),
+
+    seniors: z.object({
         full_name: z.string().trim().min(1).max(100),
     }),
 
@@ -541,7 +551,7 @@ async function report(f: z.infer<typeof filters>) {
         let q = db
             .from("vehicle_trips")
             .select(
-                "*,employee:employees!vehicle_trips_employee_id_fkey(full_name),accompanying_employee:employees!vehicle_trips_accompanying_employee_id_fkey(full_name),vehicles(registration_number),destinations(name)",
+                "*,employee:employees!vehicle_trips_employee_id_fkey(full_name),senior:seniors!vehicle_trips_senior_id_fkey(full_name),vehicles(registration_number),destinations(name)",
             )
             .gte("travel_date", `${f.month}-01`)
             .lt("travel_date", next)
@@ -571,7 +581,7 @@ async function report(f: z.infer<typeof filters>) {
     const rows = all.map((t) => [
         t.travel_date,
         t.employee?.full_name ?? "",
-        t.accompanying_employee?.full_name ?? "",
+        t.senior?.full_name ?? "",
         t.vehicles?.registration_number ?? "",
         t.starting_location,
         [t.destinations?.name, t.destination_details]
@@ -588,7 +598,7 @@ async function report(f: z.infer<typeof filters>) {
         rows,
         total:
             rows.reduce(
-                (sum, row) => sum + Math.round((row[7] as number) * 10),
+                (sum, row) => sum + Math.round((row[8] as number) * 10),
                 0,
             ) / 10,
     };
@@ -684,7 +694,7 @@ app.get(
             [title],
             head,
             ...r.rows,
-            ["Monthly total", "", "", "", "", "", "", r.total],
+            ["Monthly total", "", "", "", "", "", "", "", r.total],
         ]);
 
         sheet.columns.forEach((column) => {

@@ -87,7 +87,8 @@ const pages: [string, string, any, string][] = [
         "Review, print and export a month",
     ],
     ["vehicles", "Vehicles", Truck, "Office vehicles"],
-    ["employees", "Employees", Users, "People who travel"],
+    ["employees", "Employees", Users, "People who drive"],
+    ["seniors", "Seniors", Users, "People who accompany drivers"],
     ["destinations", "Destinations", MapPin, "Places offered in the trip form"],
     ["settings", "Settings", SettingsIcon, "Your session"],
     ["access", "Access control", Users, "Manage users, roles and permissions"],
@@ -106,6 +107,7 @@ function App() {
     const [lists, setLists] = useState<any>({
         vehicles: [],
         employees: [],
+        seniors: [],
         destinations: [],
     });
 
@@ -142,13 +144,13 @@ function App() {
     const say = (text: string) => setNote({ text, bad: false });
 
     const load = async () => {
-        const [vehicles, employees, destinations] = await Promise.all(
-            ["vehicles", "employees", "destinations"].map((n) =>
+        const [vehicles, employees, seniors, destinations] = await Promise.all(
+            ["vehicles", "employees", "seniors", "destinations"].map((n) =>
                 call("/api/" + n),
             ),
         );
 
-        setLists({ vehicles, employees, destinations });
+        setLists({ vehicles, employees, seniors, destinations });
     };
 
     useEffect(() => {
@@ -312,12 +314,12 @@ function App() {
 
     const active = (n: string) => lists[n].filter((x: any) => x.is_active);
 
-    const master = ["vehicles", "employees", "destinations"].includes(page);
+    const master = ["vehicles", "employees", "seniors", "destinations"].includes(page);
 
     const key =
         page === "vehicles"
             ? "registration_number"
-            : page === "employees"
+            : page === "employees" || page === "seniors"
               ? "full_name"
               : "name";
 
