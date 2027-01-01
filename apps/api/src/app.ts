@@ -468,27 +468,37 @@ app.get(
         const span = (Date.parse(filters.to) - Date.parse(filters.from)) / 86400000;
         if (span > 366) throw new Fail(400, "Date range cannot exceed 366 days");
 
-        const all: any[] = [];
+        // Get the matching row count once, then fetch independent pages in
+        // parallel. This avoids the previous one-network-round-trip-per-page loop.
+        const countResult = await db
+            .from("vehicle_trips")
+            .select("id", { count: "exact", head: true })
+            .is("deleted_at", null)
+            .gte("travel_date", filters.from)
+            .lte("travel_date", filters.to);
 
-        for (let offset = 0; ; offset += 500) {
-            const page = await run(
-                db
-                    .from("vehicle_trips")
-                    .select("*")
-                    .is("deleted_at", null)
-                    .gte("travel_date", filters.from)
-                    .lte("travel_date", filters.to)
-                    .order("travel_date")
-                    .order("id")
-                    .range(offset, offset + 499),
-            );
-
-            all.push(...page);
-
-            if (page.length < 500) break;
+        if (countResult.error) {
+            await run(Promise.resolve({ data: null, error: countResult.error }));
         }
 
-        res.json(all);
+        const pageCount = Math.ceil((countResult.count ?? 0) / 500);
+        const pages = await Promise.all(
+            Array.from({ length: pageCount }, (_, index) =>
+                run(
+                    db
+                        .from("vehicle_trips")
+                        .select("*")
+                        .is("deleted_at", null)
+                        .gte("travel_date", filters.from)
+                        .lte("travel_date", filters.to)
+                        .order("travel_date")
+                        .order("id")
+                        .range(index * 500, index * 500 + 499),
+                ),
+            ),
+        );
+
+        res.json(pages.flat());
     }),
 );
 
@@ -545,38 +555,52 @@ async function report(f: z.infer<typeof filters>) {
 
     const next = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
 
-    const all: any[] = [];
+    // Count first so all report pages can be requested concurrently rather
+    // than waiting for each 500-row page before starting the next one.
+    let countQuery = db
+        .from("vehicle_trips")
+        .select("id", { count: "exact", head: true })
+        .gte("travel_date", `${f.month}-01`)
+        .lt("travel_date", next)
+        .is("deleted_at", null);
 
-    for (let offset = 0; ; offset += 500) {
-        let q = db
-            .from("vehicle_trips")
-            .select(
-                "*,employee:employees!vehicle_trips_employee_id_fkey(full_name),senior:seniors!vehicle_trips_senior_id_fkey(full_name),vehicles(registration_number),destinations(name)",
-            )
-            .gte("travel_date", `${f.month}-01`)
-            .lt("travel_date", next)
-            .is("deleted_at", null);
+    if (f.employeeId) countQuery = countQuery.eq("employee_id", f.employeeId);
+    if (f.vehicleId) countQuery = countQuery.eq("vehicle_id", f.vehicleId);
 
-        if (f.employeeId) {
-            q = q.eq("employee_id", f.employeeId);
-        }
-
-        if (f.vehicleId) {
-            q = q.eq("vehicle_id", f.vehicleId);
-        }
-
-        const page = await run(
-            q
-                .order("travel_date")
-                .order("starting_km")
-                .order("id")
-                .range(offset, offset + 499),
-        );
-
-        all.push(...page);
-        if (all.length > 10000) throw new Fail(413, "Too many trips. Narrow the date range or filters.");
-        if (page.length < 500) break;
+    const countResult = await countQuery;
+    if (countResult.error) {
+        await run(Promise.resolve({ data: null, error: countResult.error }));
     }
+    const totalRows = countResult.count ?? 0;
+    if (totalRows > 10000) {
+        throw new Fail(413, "Too many trips. Narrow the date range or filters.");
+    }
+
+    const pageCount = Math.ceil(totalRows / 500);
+    const pages = await Promise.all(
+        Array.from({ length: pageCount }, (_, index) => {
+            let q = db
+                .from("vehicle_trips")
+                .select(
+                    "*,employee:employees!vehicle_trips_employee_id_fkey(full_name),senior:seniors!vehicle_trips_senior_id_fkey(full_name),vehicles(registration_number),destinations(name)",
+                )
+                .gte("travel_date", `${f.month}-01`)
+                .lt("travel_date", next)
+                .is("deleted_at", null);
+
+            if (f.employeeId) q = q.eq("employee_id", f.employeeId);
+            if (f.vehicleId) q = q.eq("vehicle_id", f.vehicleId);
+
+            return run(
+                q
+                    .order("travel_date")
+                    .order("starting_km")
+                    .order("id")
+                    .range(index * 500, index * 500 + 499),
+            );
+        }),
+    );
+    const all = pages.flat();
 
     const rows = all.map((t) => [
         t.travel_date,
