@@ -93,7 +93,7 @@ async function call(path: string, body?: object, method = body ? "POST" : "GET")
     try {
         return await request;
     } finally {
-        if (cacheKey) pendingReads.delete(cacheKey);
+        if (cacheKey && pendingReads.get(cacheKey) === request) pendingReads.delete(cacheKey);
     }
 }
 const values = (e: FormEvent<HTMLFormElement>) => {
@@ -199,6 +199,7 @@ function App() {
                 setRefreshKey((value) => value + 1);
                 if (perms?.length) {
                     void load().catch((error) => setNote({ text: (error as Error).message, bad: true }));
+                    void call("/api/me").then(setPerms).catch(() => setPerms([]));
                 }
             })
             .subscribe();
@@ -240,6 +241,7 @@ function App() {
         void restore();
         const { data: authListener } = sb.auth.onAuthStateChange((event, session) => {
             if (event === "PASSWORD_RECOVERY") setAuthScreen("recovery");
+            invalidateApiCache();
             if (!session) {
                 setAuthScreen("signin");
                 setUserId(undefined);
