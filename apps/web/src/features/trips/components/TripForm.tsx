@@ -49,7 +49,7 @@ export default function TripForm({ busy, active, km, setDirty, setKm, safe, say,
             <Field text="Travel date" name="travel_date" type="date" defaultValue={new Date().toLocaleDateString("en-CA")} />
             <Pick text="Vehicle" name="vehicle_id" list={active("vehicles")} />
             <Pick text="Employee" name="employee_id" list={active("employees")} />
-            <Pick text="Accompanying senior (optional)" name="accompanying_employee_id" all="No accompanying senior" list={active("employees")} required={false} />
+            <Pick text="Accompanying senior (optional)" name="senior_id" all="No accompanying senior" list={active("seniors")} required={false} />
             <Field text="Starting location" name="starting_location" />
             <Pick text="Destination" name="destination_id" list={active("destinations")} />
             <Field text="Destination details (required for Other)" name="destination_details" required={false} />
