@@ -598,7 +598,7 @@ async function report(f: z.infer<typeof filters>) {
         rows,
         total:
             rows.reduce(
-                (sum, row) => sum + Math.round((row[7] as number) * 10),
+                (sum, row) => sum + Math.round((row[8] as number) * 10),
                 0,
             ) / 10,
     };
@@ -694,7 +694,7 @@ app.get(
             [title],
             head,
             ...r.rows,
-            ["Monthly total", "", "", "", "", "", "", r.total],
+            ["Monthly total", "", "", "", "", "", "", "", r.total],
         ]);
 
         sheet.columns.forEach((column) => {
