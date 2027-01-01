@@ -140,33 +140,39 @@ const guard =
                     throw new Fail(503, "Rate-limit storage is temporarily unavailable. Check the API log using the request ID.");
                 }
             };
-            const ipAllowed = await checkLimit("ip", req.ip || "unknown", 120);
+            // IP throttling and JWT verification are independent, so run them
+            // together instead of making every request wait for two network hops.
+            const [ipAllowed, id] = await Promise.all([
+                checkLimit("ip", req.ip || "unknown", 120),
+                (async () => {
+                    try {
+                        const match = /^Bearer (\\S+)$/i.exec(req.headers.authorization ?? "");
+                        if (!match) throw new Error("Missing bearer token");
+                        return await verifyAccessToken(match[1], jwks, url);
+                    } catch {
+                        throw new Fail(401, "Sign in again");
+                    }
+                })(),
+            ]);
             if (!ipAllowed) throw new Fail(429, "Too many requests. Please try again shortly.");
-            let id: string;
 
-            // Verify Supabase JWT.
-            try {
-                const match = /^Bearer (\S+)$/i.exec(req.headers.authorization ?? "");
-                if (!match) throw new Error("Missing bearer token");
-                id = await verifyAccessToken(match[1], jwks, url);
-            } catch {
-                throw new Fail(401, "Sign in again");
-            }
-
-            const userAllowed = await checkLimit("user", id, 90);
+            // User throttling and the permission lookup are also independent
+            // once the JWT subject is verified. Both checks remain fail-closed.
+            const [userAllowed, p] = await Promise.all([
+                checkLimit("user", id, 90),
+                run(
+                    db
+                        .from("profiles")
+                        .select(
+                            "status,user_roles(roles(role_permissions(permission_key)))",
+                        )
+                        .eq("id", id)
+                        .single(),
+                ),
+            ]);
             if (!userAllowed) throw new Fail(429, "Too many requests. Please try again shortly.");
 
             // Load the user's profile and assigned permissions.
-            const p = await run(
-                db
-                    .from("profiles")
-                    .select(
-                        "status,user_roles(roles(role_permissions(permission_key)))",
-                    )
-                    .eq("id", id)
-                    .single(),
-            );
-
             if (!p || p.status !== "active") {
                 throw new Fail(403, "Account is inactive or unavailable");
             }
