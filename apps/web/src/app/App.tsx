@@ -43,7 +43,7 @@ function invalidateApiCache(userId?: string) {
 
 function cacheDuration(path: string) {
     if (["/api/vehicles", "/api/employees", "/api/seniors", "/api/destinations"].includes(path)) return 5 * 60_000;
-    if (path.startsWith("/api/trips?") || path.startsWith("/api/reports/monthly?")) return 30_000;
+    if (["/api/trips/search", "/api/reports/monthly/search"].includes(path)) return 30_000;
     return 0;
 }
 
@@ -51,8 +51,18 @@ async function call(path: string, body?: object, method = body ? "POST" : "GET")
     const { data } = await sb.auth.getSession();
     const userId = data.session?.user.id;
     const verb = method.toUpperCase();
-    const ttl = verb === "GET" && !path.includes("/export") ? cacheDuration(path) : 0;
-    const cacheKey = userId ? `${userId}:${path}` : "";
+    const readOnlyPost = verb === "POST" && [
+        "/api/trips/search",
+        "/api/reports/monthly/search",
+        "/api/reports/monthly/export",
+    ].includes(path);
+    const cacheablePost = verb === "POST" && [
+        "/api/trips/search",
+        "/api/reports/monthly/search",
+    ].includes(path);
+    const ttl = (verb === "GET" || cacheablePost) ? cacheDuration(path) : 0;
+    // Include method and body so different POST searches never share cached results.
+    const cacheKey = userId ? `${userId}:${verb}:${path}:${body ? JSON.stringify(body) : ""}` : "";
 
     if (ttl && cacheKey) {
         const cached = responseCache.get(cacheKey);
@@ -85,7 +95,7 @@ async function call(path: string, body?: object, method = body ? "POST" : "GET")
 
         const value = path.includes("/export") ? await r.blob() : await r.json();
         if (ttl && cacheKey) responseCache.set(cacheKey, { value, expiresAt: Date.now() + ttl });
-        else if (verb !== "GET") invalidateApiCache(userId);
+        else if (verb !== "GET" && !readOnlyPost) invalidateApiCache(userId);
         return value;
     })();
 
