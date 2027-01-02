@@ -108,7 +108,7 @@ export function Settings({sb,perms,safe,say,signOut}:any){
   await safe(async()=>{
    const {error}=await sb.auth.updateUser({password});
    if(error)throw error;
-   closePasswordDialog();
+   setPasswordClosing(true);
    say('Password changed successfully');
   });
   setSubmitting(false);
