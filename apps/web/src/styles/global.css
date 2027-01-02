@@ -609,3 +609,69 @@ p[role=status]:not(:empty){font-family:'DM Sans',system-ui,sans-serif;font-size:
 .app-date{display:block;width:100%;min-width:0}
 .app-date-trigger{box-sizing:border-box;display:flex;width:100%;height:46px;min-height:46px;max-width:100%}
 .auth-loading-pin{display:block;width:64px;height:64px;margin:0 auto;color:#1f334d}
+
+
+/* Password settings card and animated confirmation dialog. */
+.password-settings-card{
+  display:flex;
+  align-items:center;
+  gap:18px;
+  padding:30px 32px;
+}
+.password-settings-icon,.password-modal-icon{
+  display:grid;
+  place-items:center;
+  flex:0 0 auto;
+  width:48px;
+  height:48px;
+  border-radius:13px;
+  color:#4f46e5;
+  background:#eef2ff;
+}
+.password-settings-icon svg,.password-modal-icon svg{
+  width:23px;height:23px;stroke:currentColor;stroke-width:1.7;
+  stroke-linecap:round;stroke-linejoin:round;
+}
+.password-settings-copy{min-width:0;flex:1}
+.password-settings-copy h2{margin:0 0 5px}
+.password-settings-copy .muted{margin:0}
+button.password-settings-button{
+  flex:0 0 auto;
+  height:42px;min-height:42px;
+  color:#4f46e5;background:#fff;border:1px solid #c7d2fe;
+  border-radius:9px;padding:0 17px;
+}
+button.password-settings-button:hover:not(:disabled){
+  color:#4338ca;background:#eef2ff;border-color:#a5b4fc;
+  box-shadow:none;transform:translateY(-1px);
+}
+.password-modal{animation:password-backdrop-in .2s ease-out both}
+.password-modal-card{
+  width:min(480px,100%)!important;
+  padding:30px 32px!important;
+  border-radius:16px!important;
+  animation:password-card-in .26s cubic-bezier(.2,.75,.25,1) both;
+}
+.password-modal-heading{display:flex;align-items:center;gap:14px;margin-bottom:23px}
+.password-modal-heading h2{margin:0 0 5px}
+.password-modal-heading .muted{margin:0}
+.password-modal-icon{width:44px;height:44px;border-radius:12px}
+.password-modal .grid{grid-template-columns:minmax(0,1fr);gap:16px}
+.password-modal .dashboard-actions{justify-content:flex-end;margin:5px 0 0}
+.password-modal.is-closing{animation:password-backdrop-out .18s ease-in both}
+.password-modal.is-closing .password-modal-card{
+  animation:password-card-out .18s ease-in both;
+}
+@keyframes password-backdrop-in{from{opacity:0}to{opacity:1}}
+@keyframes password-backdrop-out{from{opacity:1}to{opacity:0}}
+@keyframes password-card-in{from{opacity:0;transform:translateY(18px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes password-card-out{from{opacity:1;transform:translateY(0) scale(1)}to{opacity:0;transform:translateY(12px) scale(.985)}}
+@media(max-width:700px){
+ .password-settings-card{display:flex;flex-wrap:wrap;gap:13px;padding:20px}
+ .password-settings-copy{flex:1 1 calc(100% - 62px)}
+ .password-settings-button{width:100%;flex:1 0 100%}
+ .password-modal-card{padding:24px 20px!important}
+}
+@media(prefers-reduced-motion:reduce){
+ .password-modal,.password-modal-card,.password-modal.is-closing,.password-modal.is-closing .password-modal-card{animation:none!important}
+}
