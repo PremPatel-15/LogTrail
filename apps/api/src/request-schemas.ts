@@ -6,7 +6,7 @@ export const tripSearchRequest = z.object({
 });
 
 export const monthlyReportSearchRequest = z.object({
-    month: z.string().regex(/^\\d{4}-(0[1-9]|1[0-2])$/),
+    month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
     employeeId: z.string().uuid().optional(),
     vehicleId: z.string().uuid().optional(),
 });
