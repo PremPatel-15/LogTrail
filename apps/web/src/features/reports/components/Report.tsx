@@ -96,9 +96,9 @@ export default function Report({
     const [page, setPage] = useState(0);
     const [retry, setRetry] = useState(0);
 
-    const query = new URLSearchParams(
-        Object.entries(f).filter((x) => x[1]),
-    ).toString();
+    const query = JSON.stringify(
+        Object.fromEntries(Object.entries(f).filter((x) => x[1])),
+    );
 
     useEffect(() => {
         let live = true;
@@ -107,7 +107,7 @@ export default function Report({
 
         safe(async () => {
             try {
-                const d = await call("/api/reports/monthly?" + query);
+                const d = await call("/api/reports/monthly/search", JSON.parse(query));
 
                 if (live) setData(d);
             } catch (e) {
@@ -157,7 +157,8 @@ export default function Report({
     const download = (x: string) =>
         safe(async () => {
             const blob = await call(
-                `/api/reports/monthly/export?${query}&format=${x}`,
+                "/api/reports/monthly/export",
+                { ...JSON.parse(query), format: x },
             );
 
             const url = URL.createObjectURL(blob);
