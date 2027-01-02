@@ -673,5 +673,5 @@ button.password-settings-button:hover:not(:disabled){
  .password-modal-card{padding:24px 20px!important}
 }
 @media(prefers-reduced-motion:reduce){
- .password-modal,.password-modal-card,.password-modal.is-closing,.password-modal.is-closing .password-modal-card{animation:none!important}
+ .password-modal,.password-modal-card,.password-modal.is-closing,.password-modal.is-closing .password-modal-card{animation-duration:1ms!important;animation-iteration-count:1!important}
 }
