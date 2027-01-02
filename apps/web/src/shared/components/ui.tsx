@@ -81,14 +81,20 @@ export const ask=(text:string)=>new Promise<boolean>(done=>{const d=document.cre
 
 export function Settings({sb,perms,safe,say,signOut}:any){
  const [passwordOpen,setPasswordOpen]=useState(false);
+ const [passwordClosing,setPasswordClosing]=useState(false);
  const [password,setPassword]=useState('');
  const [confirmation,setConfirmation]=useState('');
  const [passwordError,setPasswordError]=useState('');
  const [submitting,setSubmitting]=useState(false);
 
  const closePasswordDialog=()=>{
-  if(submitting)return;
+  if(submitting||passwordClosing)return;
+  setPasswordClosing(true);
+ };
+ const finishPasswordDialog=()=>{
+  if(!passwordClosing)return;
   setPasswordOpen(false);
+  setPasswordClosing(false);
   setPassword('');
   setConfirmation('');
   setPasswordError('');
@@ -102,10 +108,7 @@ export function Settings({sb,perms,safe,say,signOut}:any){
   await safe(async()=>{
    const {error}=await sb.auth.updateUser({password});
    if(error)throw error;
-   setPasswordOpen(false);
-   setPassword('');
-   setConfirmation('');
-   setPasswordError('');
+   setPasswordClosing(true);
    say('Password changed successfully');
   });
   setSubmitting(false);
@@ -118,16 +121,23 @@ export function Settings({sb,perms,safe,say,signOut}:any){
  },[passwordOpen,submitting]);
 
  return <>
-  <section className="panel">
-   <h2>Password</h2>
-   <p className="muted">Update your account password securely.</p>
-   <button type="button" onClick={()=>{setPassword('');setConfirmation('');setPasswordError('');setPasswordOpen(true)}}>Change password</button>
+  <section className="panel password-settings-card">
+   <div className="password-settings-icon" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none"><rect x="4.5" y="10" width="15" height="11" rx="2.2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14.5v2.5"/></svg>
+   </div>
+   <div className="password-settings-copy">
+    <h2>Password</h2>
+    <p className="muted">Update your password to keep your account secure.</p>
+   </div>
+   <button type="button" className="password-settings-button" onClick={()=>{setPassword('');setConfirmation('');setPasswordError('');setPasswordClosing(false);setPasswordOpen(true)}}>Change password</button>
   </section>
   <div className="panel"><h2>Your permissions</h2><p>{perms.map((p:string)=><span className="badge" key={p}>{p}</span>)}</p><button type="button" onClick={signOut}>Sign out</button></div>
-  {passwordOpen&&<div className="modal" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)closePasswordDialog()}}>
-   <div role="dialog" aria-modal="true" aria-labelledby="change-password-title">
-    <h2 id="change-password-title">Change password</h2>
-    <p className="muted">Enter your new password, then retype it to confirm.</p>
+  {passwordOpen&&<div className={'modal password-modal'+(passwordClosing?' is-closing':'')} role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)closePasswordDialog()}}>
+   <div className="password-modal-card" role="dialog" aria-modal="true" aria-labelledby="change-password-title" onAnimationEnd={e=>{if(e.target===e.currentTarget&&passwordClosing)finishPasswordDialog()}}>
+    <div className="password-modal-heading">
+     <div className="password-modal-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="4.5" y="10" width="15" height="11" rx="2.2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14.5v2.5"/></svg></div>
+     <div><h2 id="change-password-title">Change password</h2><p className="muted">Enter your new password, then retype it to confirm.</p></div>
+    </div>
     <form className="grid" onSubmit={changePassword}>
      <Field text="New password" name="new-password" type="password" value={password} onChange={(e:any)=>{setPassword(e.target.value);setPasswordError('')}} minLength={8} autoComplete="new-password" required autoFocus/>
      <Field text="Confirm new password" name="confirm-password" type="password" value={confirmation} onChange={(e:any)=>{setConfirmation(e.target.value);setPasswordError('')}} minLength={8} autoComplete="new-password" required/>
