@@ -637,13 +637,18 @@ p[role=status]:not(:empty){font-family:'DM Sans',system-ui,sans-serif;font-size:
 .password-settings-copy .muted{margin:0}
 button.password-settings-button{
   flex:0 0 auto;
-  height:42px;min-height:42px;
-  color:#4f46e5;background:#fff;border:1px solid #c7d2fe;
-  border-radius:9px;padding:0 17px;
+  height:41px;min-height:41px;
+  padding:0 15px;
+  border:1px solid #1f1f1f;
+  border-radius:8px;
+  background:#1f1f1f;color:#fff;
+  font:700 10px 'Space Mono',monospace;
+  letter-spacing:-.025em;
+  box-shadow:none;
 }
 button.password-settings-button:hover:not(:disabled){
-  color:#4338ca;background:#eef2ff;border-color:#a5b4fc;
-  box-shadow:none;transform:translateY(-1px);
+  background:#5c5c5c;border-color:#5c5c5c;
+  color:#fff;box-shadow:none;transform:none;
 }
 .password-modal{animation:password-backdrop-in .2s ease-out both}
 .password-modal-card{
