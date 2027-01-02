@@ -17,6 +17,7 @@ import { z } from "zod";
 import ExcelJS from "exceljs";
 import PDF from "pdfkit";
 import { trip, tripFields } from "./schema.js";
+import { monthlyReportExportRequest, monthlyReportSearchRequest, tripSearchRequest } from "./request-schemas.js";
 
 const url = process.env.SUPABASE_URL;
 const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -453,15 +454,10 @@ app.patch(
 );
 
 // Read trips.
-app.get(
-    "/api/trips",
+app.post(
+    "/api/trips/search",
     guard(["trips.read"], async (req, res) => {
-        const filters = z
-            .object({
-                from: z.string().date(),
-                to: z.string().date(),
-            })
-            .parse(req.query);
+        const filters = tripSearchRequest.parse(req.body);
 
         if (filters.from > filters.to) throw new Fail(400, "Invalid date range");
         const span = (Date.parse(filters.to) - Date.parse(filters.from)) / 86400000;
@@ -516,18 +512,7 @@ app.delete(
     }),
 );
 
-// Monthly report filters.
-const filters = z.object({
-    month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
-
-    employeeId: z.string().uuid().optional(),
-
-    vehicleId: z.string().uuid().optional(),
-
-    format: z.enum(["xlsx", "pdf"]).optional(),
-});
-
-const head = [
+// Monthly report filters are validated from JSON request bodies.\n\nconst head = [
     "Date",
     "Employee",
     "Accompanying senior",
@@ -540,7 +525,7 @@ const head = [
     "Reason",
 ];
 
-async function report(f: z.infer<typeof filters>) {
+async function report(f: z.infer<typeof monthlyReportSearchRequest>) {
     const [year, month] = f.month.split("-").map(Number);
 
     const next = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
@@ -605,21 +590,21 @@ async function report(f: z.infer<typeof filters>) {
 }
 
 // Monthly report.
-app.get(
-    "/api/reports/monthly",
+app.post(
+    "/api/reports/monthly/search",
     guard(["reports.read"], async (req, res) => {
         const reportStarted = Date.now();
-        const result = await report(filters.parse(req.query));
+        const result = await report(monthlyReportSearchRequest.parse(req.body));
         appendServerTiming(res, "report", Date.now() - reportStarted);
         res.json(result);
     }),
 );
 
 // Monthly report export.
-app.get(
+app.post(
     "/api/reports/monthly/export",
     guard(["reports.export"], async (req, res) => {
-        const f = filters.parse(req.query);
+        const f = monthlyReportExportRequest.parse(req.body);
         const r = await report(f);
 
         const names = [
