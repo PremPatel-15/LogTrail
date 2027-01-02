@@ -512,7 +512,9 @@ app.delete(
     }),
 );
 
-// Monthly report filters are validated from JSON request bodies.\n\nconst head = [
+// Monthly report filters are validated from JSON request bodies.
+
+const head = [
     "Date",
     "Employee",
     "Accompanying senior",
