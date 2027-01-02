@@ -78,7 +78,66 @@ export function Pick({text,list,all,...p}:any){
  </label>
 }
 export const ask=(text:string)=>new Promise<boolean>(done=>{const d=document.createElement('dialog');d.innerHTML='<form method="dialog"><p></p><button class="plain" value="">Cancel</button> <button value="yes">Confirm</button></form>';d.querySelector('p')!.textContent=text;d.onclose=()=>{done(d.returnValue==='yes');d.remove()};document.body.append(d);d.showModal()});
+
 export function Settings({sb,perms,safe,say,signOut}:any){
- return <><form className="panel grid" onSubmit={e=>{e.preventDefault();const f=e.currentTarget,password=String(new FormData(f).get('password'));safe(async()=>{const {error}=await sb.auth.updateUser({password});if(error)throw error;f.reset();say('Password changed')})}}><Field text="New password" name="password" type="password" minLength={8} autoComplete="new-password"/><button>Change password</button></form>
- <div className="panel"><h2>Your permissions</h2><p>{perms.map((p:string)=><span className="badge" key={p}>{p}</span>)}</p><button onClick={signOut}>Sign out</button></div></>;
+ const [passwordOpen,setPasswordOpen]=useState(false);
+ const [password,setPassword]=useState('');
+ const [confirmation,setConfirmation]=useState('');
+ const [passwordError,setPasswordError]=useState('');
+ const [submitting,setSubmitting]=useState(false);
+
+ const closePasswordDialog=()=>{
+  if(submitting)return;
+  setPasswordOpen(false);
+  setPassword('');
+  setConfirmation('');
+  setPasswordError('');
+ };
+ const changePassword=async(e:any)=>{
+  e.preventDefault();
+  setPasswordError('');
+  if(password.length<8){setPasswordError('Your password must contain at least 8 characters.');return}
+  if(password!==confirmation){setPasswordError('Passwords do not match. Please retype your new password.');return}
+  setSubmitting(true);
+  await safe(async()=>{
+   const {error}=await sb.auth.updateUser({password});
+   if(error)throw error;
+   setPasswordOpen(false);
+   setPassword('');
+   setConfirmation('');
+   setPasswordError('');
+   say('Password changed successfully');
+  });
+  setSubmitting(false);
+ };
+ useEffect(()=>{
+  if(!passwordOpen)return;
+  const onKeyDown=(e:KeyboardEvent)=>{if(e.key==='Escape')closePasswordDialog()};
+  document.addEventListener('keydown',onKeyDown);
+  return()=>document.removeEventListener('keydown',onKeyDown);
+ },[passwordOpen,submitting]);
+
+ return <>
+  <section className="panel">
+   <h2>Password</h2>
+   <p className="muted">Update your account password securely.</p>
+   <button type="button" onClick={()=>{setPassword('');setConfirmation('');setPasswordError('');setPasswordOpen(true)}}>Change password</button>
+  </section>
+  <div className="panel"><h2>Your permissions</h2><p>{perms.map((p:string)=><span className="badge" key={p}>{p}</span>)}</p><button type="button" onClick={signOut}>Sign out</button></div>
+  {passwordOpen&&<div className="modal" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)closePasswordDialog()}}>
+   <div role="dialog" aria-modal="true" aria-labelledby="change-password-title">
+    <h2 id="change-password-title">Change password</h2>
+    <p className="muted">Enter your new password, then retype it to confirm.</p>
+    <form className="grid" onSubmit={changePassword}>
+     <Field text="New password" name="new-password" type="password" value={password} onChange={(e:any)=>{setPassword(e.target.value);setPasswordError('')}} minLength={8} autoComplete="new-password" required autoFocus/>
+     <Field text="Confirm new password" name="confirm-password" type="password" value={confirmation} onChange={(e:any)=>{setConfirmation(e.target.value);setPasswordError('')}} minLength={8} autoComplete="new-password" required/>
+     {passwordError&&<p className="error" role="alert">{passwordError}</p>}
+     <div className="dashboard-actions">
+      <button type="button" className="plain" disabled={submitting} onClick={closePasswordDialog}>Cancel</button>
+      <button type="submit" disabled={submitting}>{submitting?'Changing…':'Change password'}</button>
+     </div>
+    </form>
+   </div>
+  </div>}
+ </>;
 }
